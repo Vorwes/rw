@@ -94,11 +94,14 @@ Lists every worktree of the repository:
 
 ```console
 $ rw ls
-BRANCH       PATH                              STATUS  AHEAD/BEHIND  AGE  SESSION
-main         /src/myapp                        clean   +0 -0         2h   no
-feat/search  /src/myapp-worktrees/feat/search  dirty   +3 -1         5m   yes
-hotfix       /src/myapp-worktrees/hotfix       clean   +1 -12        3d   no
+  BRANCH       PATH                               STATUS  AHEAD/BEHIND  AGE  SESSION
+  main         ~/src/myapp                        clean   +0 -0         2h   no
+* feat/search  ~/src/myapp-worktrees/feat/search  dirty   +3 -1         5m   yes
+  hotfix       ~/src/myapp-worktrees/hotfix       clean   +1 -12        3d   no
 ```
+
+`*` marks the worktree you are in. The main checkout comes first, then the
+other worktrees sorted by branch. Paths under your home directory start with `~`.
 
 - **STATUS**: `clean`, `dirty` (uncommitted or untracked files) or `missing`
   (the directory was deleted).
