@@ -15,6 +15,9 @@ All notable changes to this project are documented here. The format follows
 - A tag with the same name as a branch no longer shadows it. Previously
   `rw prune` could treat an unmerged branch as merged, and remove its worktree,
   when a same-named tag pointed at a commit on the default branch.
+- `rw` ignores `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` inherited from
+  the environment (as in git hooks), which made it act on the wrong repository
+  or fail with "not inside a git working tree".
 
 ## [0.1.0] - 2026-12-08
 
