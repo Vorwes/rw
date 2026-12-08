@@ -1,0 +1,95 @@
+name: Release
+
+# On a pushed v* tag: build Linux (static musl) and Windows binaries and publish
+# them as a GitHub Release with a SHA256SUMS file.
+#
+# Only actions/checkout, rustup and gh are used, so assets move between jobs
+# through the release itself: the Linux job creates it as a draft, each build job
+# uploads its archive, and the last job adds SHA256SUMS and publishes it. A failed
+# build therefore never leaves a public release with missing assets.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  linux:
+    name: x86_64-unknown-linux-musl
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TARGET: x86_64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add "$TARGET"
+      - name: Build
+        run: cargo build --release --locked --target "$TARGET"
+      - name: Package
+        run: |
+          name="rw-${GITHUB_REF_NAME#v}-$TARGET"
+          mkdir -p dist
+          tar czf "dist/$name.tar.gz" -C "target/$TARGET/release" rw -C "$GITHUB_WORKSPACE" README.md
+          tar tzf "dist/$name.tar.gz"
+      - name: Create draft release
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes --draft --title "$GITHUB_REF_NAME" dist/*.tar.gz
+
+  windows:
+    name: x86_64-pc-windows-msvc
+    needs: linux
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      TARGET: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        shell: bash
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add "$TARGET"
+      - name: Build
+        shell: bash
+        run: cargo build --release --locked --target "$TARGET"
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          $name = "rw-$version-$env:TARGET"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path "target/$env:TARGET/release/rw.exe", README.md -DestinationPath "dist/$name.zip"
+          Get-ChildItem dist
+      - name: Upload to release
+        shell: bash
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber
+
+  publish:
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Write SHA256SUMS
+        run: |
+          mkdir dist
+          cd dist
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern 'rw-*'
+          sha256sum rw-* > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish release
+        run: |
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" dist/SHA256SUMS --clobber
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
