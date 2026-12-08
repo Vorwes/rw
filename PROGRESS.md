@@ -28,16 +28,17 @@
   trait-level unit test is isolated from user git config, and `FakeRex` is
   compiled only for tests.
 - CI and release workflows use actions/checkout@v5 (v4 triggered a Node 20
-  deprecation warning). release.yml has not run on a tag since that change.
+  deprecation warning). release.yml has since run successfully for v0.1.1.
+
+- Released v0.1.1 (https://github.com/Vorwes/rw/releases/tag/v0.1.1) with the
+  post-0.1.0 fixes and `rw ls` polish; the release workflow ran cleanly with
+  actions/checkout@v5. Checksums and `rw --version` verified.
 
 ## In progress
 - Nothing.
 
 ## Next
-- The post-0.1.0 fix and `rw ls` changes are unreleased (see CHANGELOG.md).
-  Releasing them as v0.1.1 needs only a version bump, a commit and a tag; it was
-  not done because the brief asked for v0.1.1 only if the v0.1.0 run failed.
-- No new features: everything in the brief is implemented.
+- Nothing pending. Everything in the brief is implemented; no new features.
 
 ## Decisions
 - Version is 0.0.0 until the first release, then 0.1.0.
