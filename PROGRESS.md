@@ -17,12 +17,22 @@
 - Released v0.1.0 (https://github.com/Vorwes/rw/releases/tag/v0.1.0): Linux
   tarball, Windows zip and SHA256SUMS; checksums and `rw --version` verified.
 
+- Polish after the release: `rw ls` marks the current worktree, shortens paths
+  with `~`, sorts rows and hints at `rw new`; edge-case tests (remote-only
+  branches, config errors, missing rex, no default branch, same-named tags);
+  CHANGELOG.md.
+- Fixed after the release: a tag with the same name as a branch shadowed it in
+  prune and ls (refs are now resolved as `refs/heads/...`).
+- CI uses actions/checkout@v5 (v4 triggered a Node 20 deprecation warning).
+
 ## In progress
-- Polish: better `rw ls` output, edge-case tests (e.g. a tag with the same
-  name as a branch), CHANGELOG.
+- Nothing.
 
 ## Next
-- Nothing beyond polish; no new features.
+- The post-0.1.0 fix and `rw ls` changes are unreleased (see CHANGELOG.md).
+  Releasing them as v0.1.1 needs only a version bump, a commit and a tag; it was
+  not done because the brief asked for v0.1.1 only if the v0.1.0 run failed.
+- No new features: everything in the brief is implemented.
 
 ## Decisions
 - Version is 0.0.0 until the first release, then 0.1.0.
