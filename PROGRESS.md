@@ -11,12 +11,15 @@
   smoke-tested against the real `rex` (verified with `rex ls --json`, sessions
   killed afterwards).
 
+- README (install, download, usage, config format, limitations).
+- Release workflow (`.github/workflows/release.yml`).
+
 ## In progress
-- README.
+- Release v0.1.0: bump version, tag, watch the release run, confirm assets.
 
 ## Next
-- Release workflow, version 0.1.0, tag v0.1.0, confirm the release assets.
-- Polish: better `rw ls` output, edge-case tests, CHANGELOG.
+- Polish: better `rw ls` output, edge-case tests (e.g. a tag with the same
+  name as a branch), CHANGELOG.
 
 ## Decisions
 - Version is 0.0.0 until the first release, then 0.1.0.
@@ -58,9 +61,21 @@
   (single commit in the branch reflog), so a fresh agent worktree survives main
   moving on.
 - `rw ls` lists every worktree including the main checkout.
+- Release flow: only actions/checkout, rustup and gh are allowed, so there is no
+  artifact passing. The Linux job runs `gh release create "$GITHUB_REF_NAME"
+  --generate-notes --draft` with the tarball, the Windows job (needs: linux)
+  uploads its zip, and a final job downloads both, writes SHA256SUMS, uploads it
+  and publishes the draft. If `windows` or `publish` fails transiently, rerun
+  only the failed jobs (`gh run rerun <id> --failed`); never rerun `linux` once
+  the draft exists. Real defects get new commits and a new version tag.
+- The musl target builds without `musl-tools` (verified locally), so the release
+  workflow installs no apt packages.
 
 ## Known issues
 - Two repos with a worktree on the same branch name share a session label; `rw`
   cannot tell their sessions apart (Rex exposes no static cwd per session).
-- If a branch's reflog is missing (e.g. `core.logAllRefUpdates=false`), prune falls back to ancestry and
-  may list a fresh branch once main has moved on; dirty worktrees are still kept.
+- If a branch's reflog is missing (e.g. `core.logAllRefUpdates=false`), prune
+  falls back to ancestry and may list a fresh branch once main has moved on;
+  dirty worktrees are still kept.
+- Windows: compiles (`cargo check --target x86_64-pc-windows-msvc`) and is
+  built in the release workflow, but is not tested.
