@@ -217,3 +217,50 @@ fn fast_forward_merged_branch_without_a_reflog_waits_for_main_to_move() {
     let out = env.ok(&["prune"]).stdout();
     assert!(lists(&out, "ff"), "{out}");
 }
+
+#[test]
+fn merged_branch_whose_reflog_expired_is_listed() {
+    let env = Env::new();
+    merged(&env, "old");
+    // Expire the creation entry, as `git gc` does once it is old enough. The
+    // one entry left (the commit) has the branch's current commit.
+    env.git(&env.repo, &["reflog", "delete", "refs/heads/old@{1}"]);
+    let reflog = env.git(
+        &env.repo,
+        &["reflog", "show", "--format=%gs", "refs/heads/old", "--"],
+    );
+    assert_eq!(reflog.lines().count(), 1, "{reflog}");
+    assert!(!reflog.starts_with("branch: Created from"), "{reflog}");
+
+    let out = env.ok(&["prune"]).stdout();
+    assert!(lists(&out, "old"), "{out}");
+}
+
+#[test]
+fn merged_origin_branch_without_local_commits_is_kept() {
+    let env = Env::new();
+    let origin = env.root.join("origin.git");
+    env.git(
+        &env.root,
+        &["init", "-q", "--bare", origin.to_str().unwrap()],
+    );
+    env.git(
+        &env.repo,
+        &["remote", "add", "origin", origin.to_str().unwrap()],
+    );
+    env.git(&env.repo, &["switch", "-q", "-c", "theirs"]);
+    env.commit(&env.repo, "t.txt", "t", "their work");
+    env.git(&env.repo, &["push", "-q", "origin", "theirs"]);
+    env.git(&env.repo, &["switch", "-q", "main"]);
+    env.git(&env.repo, &["branch", "-q", "-D", "theirs"]);
+    env.git(&env.repo, &["fetch", "-q", "origin"]);
+    env.ok(&["new", "theirs", "--no-agent"]);
+    env.git(
+        &env.repo,
+        &["merge", "-q", "--no-ff", "--no-edit", "origin/theirs"],
+    );
+
+    let out = env.ok(&["prune"]).stdout();
+    assert!(out.contains("No worktrees are merged"), "{out}");
+    assert!(env.worktree("theirs").is_dir());
+}
