@@ -1,16 +1,22 @@
 # Progress
 
 ## Done
-- Crate skeleton: clap command definitions, `rw completions`.
+- Crate skeleton (library + thin binary), clap commands, `rw completions`.
 - CI workflow (fmt, clippy, test on ubuntu-latest).
+- Modules: `git` (wrapper, worktree list parsing, repo discovery), `shellwords`
+  (agent command splitting), `rex` (trait, `rex` CLI implementation, in-memory
+  fake), `config` (user + repo layers, placeholders).
+- Commands: `new`, `open`, `ls`, `rm`, `prune`, `completions`, each with
+  integration tests using a fake `rex` on PATH (`tests/common/mod.rs`), and each
+  smoke-tested against the real `rex` (verified with `rex ls --json`, sessions
+  killed afterwards).
 
 ## In progress
-- git module (repo discovery, worktree list parsing).
+- README.
 
 ## Next
-- rex module (trait + real implementation), config module.
-- Commands: new, open, ls, rm, prune; integration tests with a fake `rex`.
-- README, release workflow, v0.1.0.
+- Release workflow, version 0.1.0, tag v0.1.0, confirm the release assets.
+- Polish: better `rw ls` output, edge-case tests, CHANGELOG.
 
 ## Decisions
 - Version is 0.0.0 until the first release, then 0.1.0.
@@ -25,7 +31,36 @@
   - There is no attach or switch-session action, so "open a session" means create
     one if no session with that label exists.
 - Sessions are matched to worktrees by label (= branch name).
+- The main checkout is the first entry of `git worktree list --porcelain`; `.rw.toml`
+  is read from the main checkout's root, even when run from a linked worktree.
+- `rw new`: `HEAD` (the default base) means the HEAD of the worktree `rw` runs in.
+  An existing local branch is checked out; otherwise `origin/<branch>` is tracked
+  if it exists; otherwise a new branch is made from `--base`/HEAD. `--base` with an
+  existing branch is an error.
+- `rw open` runs the configured agent (it has no flags in the spec).
+- `setup` is a string or a list of strings, each run with `sh -c` (`cmd /C` on
+  Windows) in the new worktree, with the session env plus `RW_BRANCH`,
+  `RW_WORKTREE` and `RW_REPO`. A failing step stops `rw new` before the session
+  opens; the worktree is kept.
+- `copy` sources are relative to the main checkout (so untracked files such as
+  `.env` can be copied); destinations relative to the new worktree. A missing
+  source or an existing destination is a warning, not an error.
+- Placeholders `{repo}`, `{repo_name}`, `{branch}` (and `{worktree}` in env) are
+  substituted; other braces are left as written.
+- The user config is `$XDG_CONFIG_HOME/rw/config.toml`, else
+  `~/.config/rw/config.toml` (HOME, or USERPROFILE on Windows).
+- `rw rm` checks for uncommitted changes (including untracked files) before
+  closing the session, so a refused rm changes nothing. Rex errors during rm or
+  prune are warnings. Empty parent directories left by slashed branches are
+  removed.
+- `rw prune` only removes worktrees (never branches), never the main worktree,
+  never dirty worktrees, and skips branches that never got commits of their own
+  (single commit in the branch reflog), so a fresh agent worktree survives main
+  moving on.
+- `rw ls` lists every worktree including the main checkout.
 
 ## Known issues
 - Two repos with a worktree on the same branch name share a session label; `rw`
   cannot tell their sessions apart (Rex exposes no static cwd per session).
+- If a branch's reflog is missing (e.g. `core.logAllRefUpdates=false`), prune falls back to ancestry and
+  may list a fresh branch once main has moved on; dirty worktrees are still kept.
