@@ -323,9 +323,9 @@ impl Repo {
     }
 
     /// Whether `branch` has pointed at a single commit for its whole recorded
-    /// history, i.e. it never got commits of its own. `false` when there is no
-    /// reflog to tell.
-    pub fn branch_never_moved(&self, branch: &str) -> Result<bool> {
+    /// history, i.e. it never got commits of its own. `None` when there is no
+    /// reflog to tell (e.g. `core.logAllRefUpdates=false`).
+    pub fn branch_never_moved(&self, branch: &str) -> Result<Option<bool>> {
         let out = self.main.run([
             "reflog",
             "show",
@@ -334,10 +334,7 @@ impl Repo {
             "--",
         ])?;
         let mut shas = out.lines();
-        Ok(match shas.next() {
-            Some(first) => shas.all(|s| s == first),
-            None => false,
-        })
+        Ok(shas.next().map(|first| shas.all(|s| s == first)))
     }
 
     /// Forget worktrees whose directories no longer exist.
