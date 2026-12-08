@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `rw` is licensed under the MIT License; the LICENSE file ships in the
+  release archives.
+
 ## [0.1.1] - 2026-12-08
 
 ### Changed
