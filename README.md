@@ -195,6 +195,13 @@ environment.
 Rex stores session environment variables with the session, so do not put
 secrets in `env`.
 
+## Limitations
+
+Rex sessions are matched to worktrees by label, which is the branch name. If
+two repositories both have a worktree for a branch with the same name, they
+share a label: `rw ls` shows a session for both, and `rw rm` or `rw prune --yes`
+closes every session with that label.
+
 ## Exit codes
 
 `0` on success, `1` on errors (with a message on stderr), `2` on usage errors.
