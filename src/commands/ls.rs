@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
 
-use super::{Context, warn};
+use super::{Context, render_table, warn};
 use crate::git::{Worktree, is_dirty};
 
 pub fn run(ctx: &Context) -> Result<()> {
@@ -106,35 +106,10 @@ pub fn format_age(secs: i64) -> String {
     format!("{n}{unit}")
 }
 
-/// Left-aligned columns separated by two spaces, without trailing spaces.
-pub fn render_table<const N: usize>(rows: &[[String; N]]) -> String {
-    let mut widths = [0usize; N];
-    for row in rows {
-        for (w, cell) in widths.iter_mut().zip(row) {
-            *w = (*w).max(cell.chars().count());
-        }
-    }
-    let mut out = String::new();
-    for row in rows {
-        let mut line = String::new();
-        for (i, cell) in row.iter().enumerate() {
-            if i > 0 {
-                line.push_str("  ");
-            }
-            line.push_str(cell);
-            if i + 1 < N {
-                line.extend(std::iter::repeat_n(' ', widths[i] - cell.chars().count()));
-            }
-        }
-        out.push_str(line.trim_end());
-        out.push('\n');
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::commands::render_table;
 
     #[test]
     fn formats_ages() {
