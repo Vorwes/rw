@@ -146,23 +146,36 @@ pub fn warn(msg: &str) {
     eprintln!("rw: warning: {msg}");
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use std::process::Command;
 
     use super::*;
     use crate::rex::FakeRex;
 
-    fn git(dir: &Path, args: &[&str]) {
-        let status = Command::new("git")
+    /// Run git for test setup, isolated from the developer's git config and
+    /// from GIT_* variables inherited from a hook.
+    fn git(dir: &Path, args: &[&str]) -> String {
+        let empty_config = dir.parent().unwrap().join("empty.gitconfig");
+        std::fs::write(&empty_config, "").unwrap();
+        let out = Command::new("git")
             .arg("-C")
             .arg(dir)
             .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
             .args(args)
             .env("GIT_CONFIG_NOSYSTEM", "1")
-            .status()
+            .env("GIT_CONFIG_GLOBAL", &empty_config)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
+            .output()
             .unwrap();
-        assert!(status.success(), "git {args:?}");
+        assert!(
+            out.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
     }
 
     fn repo() -> (tempfile::TempDir, PathBuf) {
@@ -221,5 +234,7 @@ mod tests {
         rm::run(&ctx, &rm_args).unwrap();
         assert!(rex.sessions().unwrap().is_empty());
         assert!(!wt.exists());
+        assert!(!wt.parent().unwrap().exists(), "empty feat/ is removed");
+        assert_eq!(git(&root, &["branch", "--list", "feat/x"]), "");
     }
 }
