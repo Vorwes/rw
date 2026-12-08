@@ -1,7 +1,7 @@
 //! The Rex terminal multiplexer, behind a trait so tests can use a fake.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result, bail};
@@ -43,7 +43,8 @@ pub trait Rex {
     }
 }
 
-/// Talks to Rex by running the `rex` executable.
+/// Talks to Rex by running the `rex` executable (`rex.com` on Windows, see
+/// `find_rex_com`).
 #[derive(Debug, Clone)]
 pub struct RexCli {
     program: OsString,
@@ -52,9 +53,59 @@ pub struct RexCli {
 impl Default for RexCli {
     fn default() -> Self {
         RexCli {
-            program: "rex".into(),
+            program: default_program(),
         }
     }
+}
+
+/// The program `RexCli` runs: on Windows, `rex.com` when it is the first Rex
+/// that `Command::new("rex")` would find; otherwise `rex`.
+fn default_program() -> OsString {
+    if cfg!(windows) {
+        // `Command` looks in the directory of the running executable, then in
+        // the system directories (which hold no Rex), then on PATH.
+        let exe_dir = std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(Path::to_path_buf));
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        if let Some(com) = find_rex_com(exe_dir.into_iter().chain(std::env::split_paths(&path))) {
+            return com.into_os_string();
+        }
+    }
+    "rex".into()
+}
+
+/// On Windows, Rex installs `rex.exe` (the GUI desktop app) next to `rex.com`
+/// (the console CLI). Shells run `rex.com` because `PATHEXT` lists `.COM`
+/// before `.EXE`, but `Command::new("rex")` only tries `rex.exe`. That process
+/// has no console, so the console server it starts opens a terminal window.
+///
+/// Returns `rex.com` from the first directory in `dirs` that has `rex.com` or
+/// `rex.exe`, or `None` if that directory has only `rex.exe` or no directory
+/// has either. Rex found through an entry that is not absolute (such as `.`,
+/// `bin` or an empty entry, which name the current directory) also gives
+/// `None`: `rw` then runs `rex` as before rather than pick a `rex.com` from the
+/// current directory or skip past that Rex to a later one.
+fn find_rex_com(dirs: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
+    for dir in dirs {
+        let com = dir.join("rex.com");
+        let has_com = exists(&com);
+        if has_com && dir.is_absolute() {
+            return Some(com);
+        }
+        if has_com || exists(&dir.join("rex.exe")) {
+            return None;
+        }
+    }
+    None
+}
+
+/// Whether `path` names a directory entry that is not a directory. Links count
+/// even when they cannot be followed, such as the app execution aliases that
+/// Store installs put in `WindowsApps`, which `Path::is_file` reports as
+/// missing.
+fn exists(path: &Path) -> bool {
+    path.symlink_metadata().is_ok_and(|m| !m.is_dir())
 }
 
 impl RexCli {
@@ -67,7 +118,14 @@ impl RexCli {
             .args(args)
             .output()
             .with_context(|| {
-                format!("failed to run `rex {sub}` (is Rex installed and on PATH?)")
+                if self.program == "rex" {
+                    format!("failed to run `rex {sub}` (is Rex installed and on PATH?)")
+                } else {
+                    format!(
+                        "failed to run `rex {sub}` with {}",
+                        Path::new(&self.program).display()
+                    )
+                }
             })?;
         if !out.status.success() {
             let stderr = String::from_utf8_lossy(&out.stderr);
@@ -259,6 +317,120 @@ mod tests {
             command: vec![],
         };
         assert!(!new_args(&spec).iter().any(|a| a == "--"));
+    }
+
+    /// Temporary directories `a`, `b`, … holding the given files.
+    fn path_dirs(files: &[&[&str]]) -> (tempfile::TempDir, Vec<PathBuf>) {
+        let tmp = tempfile::tempdir().unwrap();
+        let dirs = files
+            .iter()
+            .enumerate()
+            .map(|(i, names)| {
+                // Absolute even when TMPDIR is relative.
+                let dir = tmp
+                    .path()
+                    .canonicalize()
+                    .unwrap()
+                    .join(((b'a' + i as u8) as char).to_string());
+                std::fs::create_dir(&dir).unwrap();
+                for name in *names {
+                    std::fs::write(dir.join(name), "").unwrap();
+                }
+                dir
+            })
+            .collect();
+        (tmp, dirs)
+    }
+
+    #[test]
+    fn finds_rex_com_in_first_rex_dir() {
+        let (_tmp, dirs) = path_dirs(&[&[], &["rex.com"], &["rex.com"]]);
+        assert_eq!(find_rex_com(dirs.clone()), Some(dirs[1].join("rex.com")));
+
+        let (_tmp, dirs) = path_dirs(&[&["rex.exe", "rex.com"]]);
+        assert_eq!(find_rex_com(dirs.clone()), Some(dirs[0].join("rex.com")));
+    }
+
+    #[test]
+    fn earlier_rex_exe_without_rex_com_wins() {
+        let (_tmp, dirs) = path_dirs(&[&["rex.exe"], &["rex.com"]]);
+        assert_eq!(find_rex_com(dirs), None);
+    }
+
+    #[test]
+    fn no_rex_com_without_rex() {
+        let (_tmp, dirs) = path_dirs(&[&[], &["other.com"]]);
+        assert_eq!(find_rex_com(dirs), None);
+        assert_eq!(find_rex_com(Vec::new()), None);
+    }
+
+    /// `dir` spelled relative to the current directory (which tests must not
+    /// change: it is shared by the whole process).
+    #[cfg(unix)]
+    fn relative_to_cwd(dir: &Path) -> PathBuf {
+        let mut relative = PathBuf::new();
+        for _ in std::env::current_dir().unwrap().components().skip(1) {
+            relative.push("..");
+        }
+        relative.push(dir.strip_prefix("/").unwrap());
+        assert!(relative.is_relative() && relative.is_dir());
+        relative
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn rex_in_relative_dir_keeps_plain_rex() {
+        let (_tmp, dirs) = path_dirs(&[&["rex.com"]]);
+        assert_eq!(find_rex_com([relative_to_cwd(&dirs[0])]), None);
+
+        let (_tmp, dirs) = path_dirs(&[&["rex.exe"], &["rex.com"]]);
+        assert_eq!(
+            find_rex_com([relative_to_cwd(&dirs[0]), dirs[1].clone()]),
+            None
+        );
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn relative_dir_without_rex_is_passed_over() {
+        let (_tmp, dirs) = path_dirs(&[&[], &["rex.com"]]);
+        assert_eq!(
+            find_rex_com([relative_to_cwd(&dirs[0]), dirs[1].clone()]),
+            Some(dirs[1].join("rex.com"))
+        );
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn rex_exe_link_that_cannot_be_followed_counts() {
+        // Like a Store app execution alias, which `is_file` reports as missing.
+        let (_tmp, dirs) = path_dirs(&[&[], &["rex.com"]]);
+        std::os::unix::fs::symlink(dirs[0].join("missing"), dirs[0].join("rex.exe")).unwrap();
+        assert_eq!(find_rex_com(dirs), None);
+    }
+
+    #[test]
+    fn directory_named_rex_exe_does_not_count() {
+        let (_tmp, dirs) = path_dirs(&[&[], &["rex.com"]]);
+        std::fs::create_dir(dirs[0].join("rex.exe")).unwrap();
+        assert_eq!(find_rex_com(dirs.clone()), Some(dirs[1].join("rex.com")));
+    }
+
+    #[test]
+    fn launch_error_names_resolved_program() {
+        let tmp = tempfile::tempdir().unwrap();
+        let program = tmp.path().join("rex.com");
+        let rex = RexCli {
+            program: program.clone().into_os_string(),
+        };
+        let err = format!("{:#}", rex.sessions().unwrap_err());
+        assert!(
+            err.starts_with(&format!(
+                "failed to run `rex ls` with {}",
+                program.display()
+            )),
+            "{err}"
+        );
     }
 
     #[test]

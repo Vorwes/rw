@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format follows
   release archives.
 
 ### Fixed
+- On Windows, `rw` no longer opens a terminal window for each Rex call. It
+  ran `rex.exe`, the Rex desktop app, instead of the `rex.com` CLI that shells
+  run; it now runs `rex.com`, as shells do.
 - `rw prune` lists worktrees whose branch was fast-forward merged into the
   default branch. Previously it skipped them until the default branch moved
   past the branch tip.
