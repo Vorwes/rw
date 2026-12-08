@@ -34,6 +34,9 @@
   post-0.1.0 fixes and `rw ls` polish; the release workflow ran cleanly with
   actions/checkout@v5. Checksums and `rw --version` verified.
 
+- Licensed under MIT (LICENSE, `license = "MIT"` in Cargo.toml, README
+  section); release archives include LICENSE from the next release on.
+
 ## In progress
 - Nothing.
 
