@@ -223,3 +223,7 @@ cargo test
 The integration tests create temporary git repositories and put a fake `rex`
 script on `PATH` that records its arguments, so they do not need Rex installed.
 They run on Linux and other Unix systems.
+
+## License
+
+`rw` is released under the [MIT License](LICENSE).
