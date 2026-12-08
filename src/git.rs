@@ -322,19 +322,19 @@ impl Repo {
             .run(["rev-parse", "--verify", &format!("{rev}^{{commit}}")])
     }
 
-    /// Whether `branch` has pointed at a single commit for its whole recorded
-    /// history, i.e. it never got commits of its own. `None` when there is no
-    /// reflog to tell (e.g. `core.logAllRefUpdates=false`).
+    /// Whether `branch` has pointed at a single commit since it was created,
+    /// i.e. it never got commits of its own. `None` when the reflog cannot
+    /// tell: there is none (e.g. `core.logAllRefUpdates=false`), or its oldest
+    /// entries have expired, so it no longer reaches back to the creation.
     pub fn branch_never_moved(&self, branch: &str) -> Result<Option<bool>> {
         let out = self.main.run([
             "reflog",
             "show",
-            "--format=%H",
+            "--format=%H %gs",
             &format!("refs/heads/{branch}"),
             "--",
         ])?;
-        let mut shas = out.lines();
-        Ok(shas.next().map(|first| shas.all(|s| s == first)))
+        Ok(never_moved_from_reflog(&out))
     }
 
     /// Forget worktrees whose directories no longer exist.
@@ -386,6 +386,25 @@ pub fn is_dirty(path: &Path) -> Result<bool> {
     Ok(!Git::new(path).run(["status", "--porcelain"])?.is_empty())
 }
 
+/// The verdict of [`Repo::branch_never_moved`] from `git reflog show
+/// --format="%H %gs"` output (newest entry first).
+fn never_moved_from_reflog(out: &str) -> Option<bool> {
+    // The subject may be empty, and the output's trailing space trimmed.
+    let entries: Vec<(&str, &str)> = out
+        .lines()
+        .map(|line| line.split_once(' ').unwrap_or((line, "")))
+        .collect();
+    let (&(newest, _), &(_, oldest_subject)) = (entries.first()?, entries.last()?);
+    if entries.iter().any(|&(sha, _)| sha != newest) {
+        return Some(false);
+    }
+    // One commit throughout. Only if the record starts with the branch's
+    // creation does that mean it never moved; otherwise older entries expired.
+    oldest_subject
+        .starts_with("branch: Created from ")
+        .then_some(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -416,5 +435,37 @@ mod tests {
     #[test]
     fn parses_empty_output() {
         assert!(parse_worktree_list("").is_empty());
+    }
+
+    #[test]
+    fn reflog_of_an_untouched_branch_shows_it_never_moved() {
+        assert_eq!(
+            never_moved_from_reflog("aaa branch: Created from HEAD"),
+            Some(true)
+        );
+        // A rename adds an entry but does not move the branch.
+        let renamed = "aaa Branch: renamed refs/heads/x to refs/heads/y\n\
+                       aaa branch: Created from origin/x";
+        assert_eq!(never_moved_from_reflog(renamed), Some(true));
+    }
+
+    #[test]
+    fn reflog_with_several_commits_shows_the_branch_moved() {
+        let out = "bbb commit: work\naaa branch: Created from HEAD";
+        assert_eq!(never_moved_from_reflog(out), Some(false));
+        // Even when the creation entry has expired.
+        assert_eq!(
+            never_moved_from_reflog("ccc commit: more\nbbb commit: work"),
+            Some(false)
+        );
+    }
+
+    #[test]
+    fn reflog_that_cannot_tell() {
+        assert_eq!(never_moved_from_reflog(""), None);
+        // Only the newest entry is left after expiry.
+        assert_eq!(never_moved_from_reflog("bbb commit: work"), None);
+        // `update-ref` without a message: empty subject, trailing space trimmed.
+        assert_eq!(never_moved_from_reflog("aaa"), None);
     }
 }

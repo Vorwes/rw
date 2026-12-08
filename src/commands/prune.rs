@@ -33,7 +33,8 @@ pub fn run(ctx: &Context, yes: bool) -> Result<()> {
         // worktree that has not committed yet) is an ancestor of the default
         // branch, but it holds no merged work: keep it. The reflog tells; a
         // branch at the default tip may just have been fast-forward merged.
-        // Without a reflog, fall back to keeping a branch at the default tip.
+        // When the reflog cannot tell (missing, or its creation entry expired),
+        // fall back to keeping a branch at the default tip.
         let never_moved = match repo.branch_never_moved(&branch)? {
             Some(never_moved) => never_moved,
             None => repo.rev_parse(&format!("refs/heads/{branch}"))? == default_tip,
