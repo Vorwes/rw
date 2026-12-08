@@ -178,6 +178,13 @@ impl Repo {
             .unwrap_or_else(|| "repo".to_string())
     }
 
+    /// Root of the worktree `rw` was run in.
+    pub fn current_root(&self) -> Result<PathBuf> {
+        Ok(PathBuf::from(
+            self.here.run(["rev-parse", "--show-toplevel"])?,
+        ))
+    }
+
     pub fn worktrees(&self) -> Result<Vec<Worktree>> {
         Ok(parse_worktree_list(&self.main.run([
             "worktree",

@@ -4,12 +4,31 @@ mod common;
 
 use common::Env;
 
+/// The `rw ls` rows split into columns, without the current-worktree marker.
+fn rows(out: &str) -> Vec<Vec<String>> {
+    out.lines()
+        .map(|l| {
+            l.trim_start_matches('*')
+                .split_whitespace()
+                .map(str::to_string)
+                .collect()
+        })
+        .collect()
+}
+
 /// The `rw ls` row for `branch`, split into columns.
 fn row(out: &str, branch: &str) -> Vec<String> {
-    out.lines()
-        .map(|l| l.split_whitespace().map(str::to_string).collect::<Vec<_>>())
+    rows(out)
+        .into_iter()
         .find(|cols| cols.first().map(String::as_str) == Some(branch))
         .unwrap_or_else(|| panic!("no row for {branch} in:\n{out}"))
+}
+
+/// The line of `rw ls` output whose branch is `branch`, as printed.
+fn line<'a>(out: &'a str, branch: &str) -> &'a str {
+    out.lines()
+        .find(|l| l.trim_start_matches('*').split_whitespace().next() == Some(branch))
+        .unwrap_or_else(|| panic!("no line for {branch} in:\n{out}"))
 }
 
 #[test]
@@ -55,8 +74,8 @@ fn ls_works_from_inside_a_worktree() {
     env.ok(&["new", "x", "--no-agent"]);
     let out = env.rw(&env.worktree("x"), &["ls"]).success().stdout();
     assert_eq!(out.lines().count(), 3, "{out}");
-    row(&out, "main");
-    row(&out, "x");
+    assert!(line(&out, "x").starts_with("* "), "{out}");
+    assert!(line(&out, "main").starts_with("  "), "{out}");
 }
 
 #[test]
@@ -107,4 +126,36 @@ fn ahead_behind_uses_origin_head_when_set() {
     env.commit(&env.repo, "m.txt", "m", "main ahead of trunk");
     let out = env.ok(&["ls"]).stdout();
     assert_eq!(row(&out, "main")[3..5], ["+1", "-0"]);
+}
+
+#[test]
+fn marks_current_worktree_and_sorts_linked_ones() {
+    let env = Env::new();
+    for b in ["zeta", "alpha", "feat/mid"] {
+        env.ok(&["new", b, "--no-agent"]);
+    }
+    let sub = env.repo.join("deep/dir");
+    std::fs::create_dir_all(&sub).unwrap();
+    let out = env.rw(&sub, &["ls"]).success().stdout();
+    let branches: Vec<String> = rows(&out)[1..].iter().map(|r| r[0].clone()).collect();
+    assert_eq!(branches, ["main", "alpha", "feat/mid", "zeta"], "{out}");
+    assert!(line(&out, "main").starts_with("* "), "{out}");
+    assert!(out.lines().next().unwrap().starts_with("  BRANCH"), "{out}");
+}
+
+#[test]
+fn shows_paths_under_home_with_tilde() {
+    let mut env = Env::new();
+    env.home = env.root.clone();
+    let out = env.ok(&["ls"]).stdout();
+    assert_eq!(row(&out, "main")[1], "~/proj", "{out}");
+}
+
+#[test]
+fn hints_when_there_are_no_linked_worktrees() {
+    let env = Env::new();
+    let out = env.ok(&["ls"]).stdout();
+    assert!(out.contains("rw new <branch>"), "{out}");
+    env.ok(&["new", "b", "--no-agent"]);
+    assert!(!env.ok(&["ls"]).stdout().contains("rw new <branch>"));
 }

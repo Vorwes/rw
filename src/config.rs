@@ -183,16 +183,22 @@ fn normalize(path: &Path) -> PathBuf {
     out
 }
 
+fn non_empty_env(name: &str) -> Option<std::ffi::OsString> {
+    std::env::var_os(name).filter(|v| !v.is_empty())
+}
+
+/// The user's home directory: `HOME`, or `USERPROFILE` on Windows.
+pub fn home_dir() -> Option<PathBuf> {
+    non_empty_env("HOME")
+        .or_else(|| non_empty_env("USERPROFILE"))
+        .map(PathBuf::from)
+}
+
 /// `$XDG_CONFIG_HOME/rw/config.toml`, else `~/.config/rw/config.toml`.
 pub fn user_config_path() -> Option<PathBuf> {
-    let non_empty = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
-    let base = non_empty("XDG_CONFIG_HOME")
+    let base = non_empty_env("XDG_CONFIG_HOME")
         .map(PathBuf::from)
-        .or_else(|| {
-            non_empty("HOME")
-                .or_else(|| non_empty("USERPROFILE"))
-                .map(|home| PathBuf::from(home).join(".config"))
-        })?;
+        .or_else(|| home_dir().map(|home| home.join(".config")))?;
     Some(base.join("rw").join("config.toml"))
 }
 

@@ -1,16 +1,23 @@
 //! `rw ls`: a table of worktrees and their state.
 
 use std::collections::HashSet;
+use std::path::{MAIN_SEPARATOR, Path};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
 
 use super::{Context, render_table, warn};
+use crate::config::home_dir;
 use crate::git::{Worktree, is_dirty};
 
 pub fn run(ctx: &Context) -> Result<()> {
     let repo = &ctx.repo;
-    let worktrees = repo.worktrees()?;
+    let mut worktrees = repo.worktrees()?;
+    // Keep the main checkout first; sort linked worktrees by branch, then path.
+    if worktrees.len() > 1 {
+        worktrees[1..].sort_by(|a, b| (&a.branch, &a.path).cmp(&(&b.branch, &b.path)));
+    }
+    let current = repo.current_root().ok();
     let default = match repo.default_branch() {
         Ok(b) => Some(b),
         Err(err) => {
@@ -29,12 +36,27 @@ pub fn run(ctx: &Context) -> Result<()> {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64);
 
-    let mut rows =
-        vec![["BRANCH", "PATH", "STATUS", "AHEAD/BEHIND", "AGE", "SESSION"].map(String::from)];
+    let mut rows = vec![
+        [
+            "  BRANCH",
+            "PATH",
+            "STATUS",
+            "AHEAD/BEHIND",
+            "AGE",
+            "SESSION",
+        ]
+        .map(String::from),
+    ];
     for wt in &worktrees {
-        rows.push(row(ctx, wt, default.as_deref(), sessions.as_ref(), now));
+        let mut cells = row(ctx, wt, default.as_deref(), sessions.as_ref(), now);
+        let here = current.as_deref().is_some_and(|c| same_path(c, &wt.path));
+        cells[0] = format!("{} {}", if here { '*' } else { ' ' }, cells[0]);
+        rows.push(cells);
     }
     print!("{}", render_table(&rows));
+    if worktrees.len() == 1 {
+        println!("No linked worktrees yet; create one with `rw new <branch>`.");
+    }
     Ok(())
 }
 
@@ -79,12 +101,33 @@ fn row(
     };
     [
         branch,
-        wt.path.display().to_string(),
+        display_path(&wt.path),
         status,
         ahead_behind,
         age,
         session.to_string(),
     ]
+}
+
+fn same_path(a: &Path, b: &Path) -> bool {
+    a == b
+        || match (a.canonicalize(), b.canonicalize()) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => false,
+        }
+}
+
+/// `path` with the home directory shown as `~`.
+pub fn display_path(path: &Path) -> String {
+    display_path_from(path, home_dir().as_deref())
+}
+
+fn display_path_from(path: &Path, home: Option<&Path>) -> String {
+    match home.and_then(|home| path.strip_prefix(home).ok()) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".to_string(),
+        Some(rest) => format!("~{}{}", MAIN_SEPARATOR, rest.display()),
+        None => path.display().to_string(),
+    }
 }
 
 fn short(sha: &str) -> &str {
@@ -110,6 +153,26 @@ pub fn format_age(secs: i64) -> String {
 mod tests {
     use super::*;
     use crate::commands::render_table;
+
+    #[test]
+    fn shortens_paths_under_home() {
+        let home = std::env::current_dir().unwrap().join("home");
+        let inside = home.join("src").join("proj");
+        assert_eq!(
+            display_path_from(&inside, Some(&home)),
+            format!("~{MAIN_SEPARATOR}src{MAIN_SEPARATOR}proj")
+        );
+        assert_eq!(display_path_from(&home, Some(&home)), "~");
+        let outside = std::env::current_dir().unwrap().join("homework");
+        assert_eq!(
+            display_path_from(&outside, Some(&home)),
+            outside.display().to_string()
+        );
+        assert_eq!(
+            display_path_from(&inside, None),
+            inside.display().to_string()
+        );
+    }
 
     #[test]
     fn formats_ages() {
