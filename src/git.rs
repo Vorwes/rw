@@ -123,6 +123,14 @@ pub fn parse_worktree_list(out: &str) -> Vec<Worktree> {
     list
 }
 
+/// The default branch: a display name such as `main` or `origin/main`, and the
+/// full ref to resolve, so a tag with the same name cannot shadow it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DefaultBranch {
+    pub name: String,
+    pub refname: String,
+}
+
 /// How `git worktree add` should get its branch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AddMode {
@@ -247,29 +255,31 @@ impl Repo {
     ///
     /// Uses `origin/HEAD` if set (preferring the local branch of the same name),
     /// then a local `main` or `master`, then the main worktree's branch.
-    pub fn default_branch(&self) -> Result<String> {
-        if let Ok(remote_head) = self.main.run([
-            "symbolic-ref",
-            "--quiet",
-            "--short",
-            "refs/remotes/origin/HEAD",
-        ]) {
-            if let Some(name) = remote_head.strip_prefix("origin/")
-                && self.local_branch_exists(name)?
-            {
-                return Ok(name.to_string());
+    pub fn default_branch(&self) -> Result<DefaultBranch> {
+        let local = |name: &str| DefaultBranch {
+            name: name.to_string(),
+            refname: format!("refs/heads/{name}"),
+        };
+        if let Ok(remote_head) =
+            self.main
+                .run(["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"])
+            && let Some(name) = remote_head.strip_prefix("refs/remotes/origin/")
+        {
+            if self.local_branch_exists(name)? {
+                return Ok(local(name));
             }
-            if !remote_head.is_empty() {
-                return Ok(remote_head);
-            }
+            return Ok(DefaultBranch {
+                name: format!("origin/{name}"),
+                refname: remote_head.clone(),
+            });
         }
         for name in ["main", "master"] {
             if self.local_branch_exists(name)? {
-                return Ok(name.to_string());
+                return Ok(local(name));
             }
         }
         if let Some(branch) = self.worktrees()?.into_iter().next().and_then(|w| w.branch) {
-            return Ok(branch);
+            return Ok(local(&branch));
         }
         bail!("could not determine the default branch (no origin/HEAD, main or master)")
     }
@@ -335,10 +345,14 @@ impl Repo {
         self.main.run(["branch", flag, branch]).map(drop)
     }
 
-    /// Whether `branch` is fully merged into `into`.
+    /// Whether local branch `branch` is fully merged into the commit `into`.
     pub fn is_merged(&self, branch: &str, into: &str) -> Result<bool> {
-        self.main
-            .succeeds(["merge-base", "--is-ancestor", branch, into])
+        self.main.succeeds([
+            "merge-base",
+            "--is-ancestor",
+            &format!("refs/heads/{branch}"),
+            into,
+        ])
     }
 
     /// Commits `(ahead, behind)` of `branch` relative to `base`.

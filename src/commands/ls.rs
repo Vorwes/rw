@@ -8,7 +8,7 @@ use anyhow::Result;
 
 use super::{Context, render_table, warn};
 use crate::config::home_dir;
-use crate::git::{Worktree, is_dirty};
+use crate::git::{DefaultBranch, Worktree, is_dirty};
 
 pub fn run(ctx: &Context) -> Result<()> {
     let repo = &ctx.repo;
@@ -48,7 +48,7 @@ pub fn run(ctx: &Context) -> Result<()> {
         .map(String::from),
     ];
     for wt in &worktrees {
-        let mut cells = row(ctx, wt, default.as_deref(), sessions.as_ref(), now);
+        let mut cells = row(ctx, wt, default.as_ref(), sessions.as_ref(), now);
         let here = current.as_deref().is_some_and(|c| same_path(c, &wt.path));
         cells[0] = format!("{} {}", if here { '*' } else { ' ' }, cells[0]);
         rows.push(cells);
@@ -63,7 +63,7 @@ pub fn run(ctx: &Context) -> Result<()> {
 fn row(
     ctx: &Context,
     wt: &Worktree,
-    default: Option<&str>,
+    default: Option<&DefaultBranch>,
     sessions: Option<&HashSet<String>>,
     now: i64,
 ) -> [String; 6] {
@@ -84,7 +84,7 @@ fn row(
     };
     let rev = wt.head.clone().unwrap_or_else(|| "HEAD".to_string());
     let ahead_behind = match default {
-        Some(default) => match repo.ahead_behind(default, &rev) {
+        Some(default) => match repo.ahead_behind(&default.refname, &rev) {
             Ok((ahead, behind)) => format!("+{ahead} -{behind}"),
             Err(_) => "?".to_string(),
         },

@@ -125,3 +125,17 @@ fn fast_forward_merged_branch_is_pruned() {
     env.ok(&["prune", "--yes"]);
     assert!(!env.worktree("ff").exists());
 }
+
+#[test]
+fn tag_with_the_same_name_does_not_shadow_the_branch() {
+    let env = Env::new();
+    let root_commit = env.git(&env.repo, &["rev-parse", "HEAD"]);
+    unmerged(&env, "wip");
+    // A tag named like the branch, pointing at a commit that main contains.
+    env.git(&env.repo, &["tag", "wip", &root_commit]);
+    env.commit(&env.repo, "m.txt", "m", "main moves on");
+
+    let out = env.ok(&["prune", "--yes"]).stdout();
+    assert!(out.contains("No worktrees are merged"), "{out}");
+    assert!(env.worktree("wip").is_dir());
+}

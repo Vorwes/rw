@@ -15,7 +15,7 @@ struct Candidate {
 pub fn run(ctx: &Context, yes: bool) -> Result<()> {
     let repo = &ctx.repo;
     let default = repo.default_branch()?;
-    let default_tip = repo.rev_parse(&default)?;
+    let default_tip = repo.rev_parse(&default.refname)?;
 
     let mut candidates = Vec::new();
     // The first worktree is the main checkout; it is never pruned.
@@ -23,14 +23,14 @@ pub fn run(ctx: &Context, yes: bool) -> Result<()> {
         let Some(branch) = wt.branch.clone() else {
             continue;
         };
-        if branch == default || default == format!("origin/{branch}") {
+        if branch == default.name || default.name == format!("origin/{branch}") {
             continue;
         }
         // A branch that never got commits of its own (typically an agent's
         // worktree that has not committed yet) is an ancestor of the default
         // branch once that moves on, but it holds no merged work: keep it.
-        if repo.rev_parse(&branch)? == default_tip
-            || !repo.is_merged(&branch, &default)?
+        if repo.rev_parse(&format!("refs/heads/{branch}"))? == default_tip
+            || !repo.is_merged(&branch, &default.refname)?
             || repo.branch_never_moved(&branch)?
         {
             continue;
@@ -44,12 +44,12 @@ pub fn run(ctx: &Context, yes: bool) -> Result<()> {
     }
 
     if candidates.is_empty() {
-        println!("No worktrees are merged into {default}.");
+        println!("No worktrees are merged into {}.", default.name);
         return Ok(());
     }
 
     if !yes {
-        println!("Worktrees merged into {default}:");
+        println!("Worktrees merged into {}:", default.name);
         let rows: Vec<[String; 3]> = candidates
             .iter()
             .map(|c| {
