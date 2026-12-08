@@ -14,12 +14,15 @@
 - README (install, download, usage, config format, limitations).
 - Release workflow (`.github/workflows/release.yml`).
 
-## In progress
-- Release v0.1.0: bump version, tag, watch the release run, confirm assets.
+- Released v0.1.0 (https://github.com/Vorwes/rw/releases/tag/v0.1.0): Linux
+  tarball, Windows zip and SHA256SUMS; checksums and `rw --version` verified.
 
-## Next
+## In progress
 - Polish: better `rw ls` output, edge-case tests (e.g. a tag with the same
   name as a branch), CHANGELOG.
+
+## Next
+- Nothing beyond polish; no new features.
 
 ## Decisions
 - Version is 0.0.0 until the first release, then 0.1.0.
