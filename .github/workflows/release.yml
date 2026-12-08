@@ -40,7 +40,7 @@ jobs:
         run: |
           name="rw-${GITHUB_REF_NAME#v}-$TARGET"
           mkdir -p dist
-          tar czf "dist/$name.tar.gz" -C "target/$TARGET/release" rw -C "$GITHUB_WORKSPACE" README.md
+          tar czf "dist/$name.tar.gz" -C "target/$TARGET/release" rw -C "$GITHUB_WORKSPACE" README.md LICENSE
           tar tzf "dist/$name.tar.gz"
       - name: Create draft release
         run: gh release create "$GITHUB_REF_NAME" --generate-notes --draft --title "$GITHUB_REF_NAME" dist/*.tar.gz
@@ -70,7 +70,7 @@ jobs:
           $version = $env:GITHUB_REF_NAME -replace '^v', ''
           $name = "rw-$version-$env:TARGET"
           New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path "target/$env:TARGET/release/rw.exe", README.md -DestinationPath "dist/$name.zip"
+          Compress-Archive -Path "target/$env:TARGET/release/rw.exe", README.md, LICENSE -DestinationPath "dist/$name.zip"
           Get-ChildItem dist
       - name: Upload to release
         shell: bash
