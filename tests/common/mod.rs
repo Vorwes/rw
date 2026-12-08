@@ -60,6 +60,8 @@ pub struct Env {
     rex_log: PathBuf,
     rex_state: PathBuf,
     pub rex_fail: Option<String>,
+    /// When set, PATH is exactly this directory (see `without_rex`).
+    path_only: Option<PathBuf>,
 }
 
 impl Env {
@@ -87,17 +89,39 @@ impl Env {
             repo,
             bin,
             rex_fail: None,
+            path_only: None,
         };
         env.git(&env.repo, &["init", "-q", "-b", "main"]);
         env.commit(&env.repo, "README.md", "hello\n", "initial commit");
         env
     }
 
+    /// Make `rex` unavailable: PATH becomes a directory holding only `git` and
+    /// `sh`, so neither the fake nor a real `rex` can be found.
+    pub fn without_rex(&mut self) {
+        let dir = self.root.join("bin-no-rex");
+        fs::create_dir_all(&dir).unwrap();
+        for tool in ["git", "sh"] {
+            let found = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+                .map(|d| d.join(tool))
+                .find(|p| p.is_file())
+                .unwrap_or_else(|| panic!("{tool} not found on PATH"));
+            std::os::unix::fs::symlink(found, dir.join(tool)).unwrap();
+        }
+        self.path_only = Some(dir);
+    }
+
     fn apply_env(&self, cmd: &mut Command) {
-        let path = std::env::var_os("PATH").unwrap_or_default();
-        let mut paths = vec![self.bin.clone()];
-        paths.extend(std::env::split_paths(&path));
-        cmd.env("PATH", std::env::join_paths(paths).unwrap())
+        let path = match &self.path_only {
+            Some(dir) => dir.clone().into_os_string(),
+            None => {
+                let path = std::env::var_os("PATH").unwrap_or_default();
+                let mut paths = vec![self.bin.clone()];
+                paths.extend(std::env::split_paths(&path));
+                std::env::join_paths(paths).unwrap()
+            }
+        };
+        cmd.env("PATH", path)
             .env("HOME", &self.home)
             .env("XDG_CONFIG_HOME", self.home.join(".config"))
             .env("GIT_CONFIG_GLOBAL", self.home.join(".gitconfig"))
