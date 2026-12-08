@@ -173,6 +173,15 @@ impl Env {
         Run(cmd.output().unwrap())
     }
 
+    /// Run `rw` in `dir` with extra environment variables.
+    pub fn rw_with_env(&self, dir: &Path, args: &[&str], vars: &[(&str, &Path)]) -> Run {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_rw"));
+        cmd.current_dir(dir).args(args);
+        self.apply_env(&mut cmd);
+        cmd.envs(vars.iter().copied());
+        Run(cmd.output().unwrap())
+    }
+
     /// Run `rw` in the main checkout and assert it succeeds.
     pub fn ok(&self, args: &[&str]) -> Run {
         self.rw(&self.repo, args).success()

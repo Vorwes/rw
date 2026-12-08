@@ -159,3 +159,34 @@ fn delete_branch_from_inside_the_worktree() {
     assert!(!wt.exists());
     assert_eq!(env.git(&env.repo, &["branch", "--list", "feat/self"]), "");
 }
+
+#[test]
+fn inherited_git_dir_does_not_redirect_rw() {
+    // Git hooks export GIT_DIR and GIT_INDEX_FILE for the repository running
+    // the hook; rw must still act on the repository it is run in.
+    let env = Env::new();
+    let other = env.root.join("other");
+    std::fs::create_dir_all(&other).unwrap();
+    env.git(&other, &["init", "-q", "-b", "main"]);
+    let other_git = other.join(".git");
+    let other_index = other_git.join("index");
+    env.rw_with_env(
+        &env.repo,
+        &["new", "hooked", "--no-agent"],
+        &[
+            ("GIT_DIR", &other_git),
+            ("GIT_WORK_TREE", &other),
+            ("GIT_INDEX_FILE", &other_index),
+        ],
+    )
+    .success();
+    assert!(env.worktree("hooked").is_dir());
+    assert_eq!(
+        env.git(
+            &env.repo,
+            &["branch", "--list", "--format=%(refname:short)", "hooked"]
+        ),
+        "hooked"
+    );
+    assert_eq!(env.git(&other, &["worktree", "list"]).lines().count(), 1);
+}

@@ -27,6 +27,11 @@ impl Git {
             .arg("-C")
             .arg(&self.dir)
             .args(&args)
+            // These override `-C` (e.g. when rw runs from a git hook), which
+            // would point git at another repository than the one at `dir`.
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
             .output()
             .with_context(|| {
                 format!(
