@@ -10,6 +10,24 @@ All notable changes to this project are documented here. The format follows
 - `rw` is licensed under the MIT License; the LICENSE file ships in the
   release archives.
 
+### Fixed
+- `rw prune` lists worktrees whose branch was fast-forward merged into the
+  default branch. Previously it skipped them until the default branch moved
+  past the branch tip.
+- `rw prune` lists a merged branch whose reflog has lost its oldest entries
+  (for example after `git gc` expired them). Previously, when the entries left
+  all had one commit, it took the branch for one that never moved and never
+  listed it.
+
+### Changed
+- `rw prune` lists, and `--yes` removes, a worktree whose branch has no
+  commits of its own but was fast-forwarded to the default branch (for
+  example by `git merge main`), and closes its Rex session.
+- A branch with no local commits that was not created by `git branch`,
+  `git switch -c` or `git worktree add -b` (for example by a fetch refspec) is
+  listed once it is merged and the default branch has moved past it.
+  Previously it was never listed.
+
 ## [0.1.1] - 2026-12-08
 
 ### Changed

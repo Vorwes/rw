@@ -132,11 +132,20 @@ Lists worktrees whose branch is merged into the default branch. With `--yes`,
 removes them and closes their Rex sessions.
 
 - Worktrees with uncommitted changes are listed but never removed.
-- A branch whose local ref has never moved since it was created (one entry in
-  its reflog) is not considered merged, so a freshly created worktree whose
-  agent has not committed yet is safe. The same rule also skips a branch you
-  checked out from `origin/<branch>` and never committed to locally, even after
-  it is merged; remove such worktrees with `rw rm`.
+- A branch whose local ref has never moved since it was created (its reflog
+  starts with the creation and holds a single commit) is not considered
+  merged, so a freshly created worktree whose agent has not committed yet is
+  safe. The same rule also skips a branch you checked out from
+  `origin/<branch>` and never committed to locally, even after it is merged;
+  remove such worktrees with `rw rm`.
+- A branch that moved only by fast-forwarding to the default branch (for
+  example `git merge main` in a worktree with no commits of its own) counts as
+  merged, and `--yes` removes its worktree and closes its session. Nothing is
+  lost, since the branch holds no work of its own.
+- If the reflog cannot tell (`core.logAllRefUpdates=false`, old entries
+  expired, or the branch was made by other means than `git branch`,
+  `git switch -c` or `git worktree add -b`), a branch at the tip of the default
+  branch is kept, and one the default branch has moved past is listed.
 - Branches themselves are kept; delete them with `git branch -d` if you like.
 
 ```sh

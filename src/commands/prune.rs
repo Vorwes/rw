@@ -26,13 +26,20 @@ pub fn run(ctx: &Context, yes: bool) -> Result<()> {
         if branch == default.name || default.name == format!("origin/{branch}") {
             continue;
         }
+        if !repo.is_merged(&branch, &default.refname)? {
+            continue;
+        }
         // A branch that never got commits of its own (typically an agent's
         // worktree that has not committed yet) is an ancestor of the default
-        // branch once that moves on, but it holds no merged work: keep it.
-        if repo.rev_parse(&format!("refs/heads/{branch}"))? == default_tip
-            || !repo.is_merged(&branch, &default.refname)?
-            || repo.branch_never_moved(&branch)?
-        {
+        // branch, but it holds no merged work: keep it. The reflog tells; a
+        // branch at the default tip may just have been fast-forward merged.
+        // When the reflog cannot tell (missing, or its creation entry expired),
+        // fall back to keeping a branch at the default tip.
+        let never_moved = match repo.branch_never_moved(&branch)? {
+            Some(never_moved) => never_moved,
+            None => repo.rev_parse(&format!("refs/heads/{branch}"))? == default_tip,
+        };
+        if never_moved {
             continue;
         }
         let dirty = wt.path.is_dir() && is_dirty(&wt.path)?;

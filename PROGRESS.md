@@ -81,7 +81,12 @@
 - `rw prune` only removes worktrees (never branches), never the main worktree,
   never dirty worktrees, and skips branches that never got commits of their own
   (single commit in the branch reflog), so a fresh agent worktree survives main
-  moving on.
+  moving on. A branch at the default tip is not skipped for that alone (it may
+  have just been fast-forward merged, issue #1). "Never moved" means every
+  reflog entry has one commit and the oldest is a `branch: Created from`
+  entry. If the reflog is missing or no longer reaches back to the creation
+  (expired entries, branch made by a fetch or `update-ref`), prune falls back
+  to skipping a branch at the default tip.
 - `rw ls` lists every worktree including the main checkout.
 - Release flow: only actions/checkout, rustup and gh are allowed, so there is no
   artifact passing. The Linux job runs `gh release create "$GITHUB_REF_NAME"
@@ -96,9 +101,14 @@
 ## Known issues
 - Two repos with a worktree on the same branch name share a session label; `rw`
   cannot tell their sessions apart (Rex exposes no static cwd per session).
-- If a branch's reflog is missing (e.g. `core.logAllRefUpdates=false`), prune
-  falls back to ancestry and may list a fresh branch once main has moved on;
-  dirty worktrees are still kept.
+- If a branch's reflog is missing (e.g. `core.logAllRefUpdates=false`) or no
+  longer reaches back to its creation, prune keeps a branch at the default tip
+  but may list a fresh branch once main has moved on; dirty worktrees are
+  still kept. A fast-forward merged branch in
+  that state is not listed until main moves past it.
+- A worktree with no commits of its own that fast-forwards to the default
+  branch (e.g. `git merge main`) has two SHAs in its reflog, so prune lists it
+  and `--yes` removes it and closes its session. No work is lost.
 - `rw prune` skips any branch whose local ref never moved since creation, so a
   branch checked out from `origin/<branch>` and merged upstream without local
   commits is never listed (fails safe; `rw rm` removes it).
