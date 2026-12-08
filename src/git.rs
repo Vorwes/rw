@@ -294,6 +294,11 @@ impl Repo {
         self.main.run(args).map(drop)
     }
 
+    /// Forget worktrees whose directories no longer exist.
+    pub fn prune_worktrees(&self) -> Result<()> {
+        self.main.run(["worktree", "prune"]).map(drop)
+    }
+
     pub fn delete_branch(&self, branch: &str, force: bool) -> Result<()> {
         let flag = if force { "-D" } else { "-d" };
         self.main.run(["branch", flag, branch]).map(drop)
