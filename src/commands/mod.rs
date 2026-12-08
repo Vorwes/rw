@@ -1,6 +1,7 @@
 //! The `rw` subcommands.
 
 pub mod new;
+pub mod open;
 
 use std::path::{Path, PathBuf};
 
