@@ -1,10 +1,8 @@
-mod cli;
-
 use std::process::ExitCode;
 
 use clap::{CommandFactory, Parser};
 
-use cli::{Cli, Command};
+use rw::cli::{Cli, Command};
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
