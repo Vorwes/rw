@@ -1,6 +1,19 @@
 [package]
 name = "rw"
-version = "0.1.0"
+version = "0.0.0"
 edition = "2024"
+description = "Git worktree manager that opens Rex sessions with a coding agent"
+repository = "https://github.com/Vorwes/rw"
+readme = "README.md"
 
 [dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+clap_complete = "4"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+strip = true
+lto = true
