@@ -23,7 +23,8 @@
   CHANGELOG.md.
 - Fixed after the release: a tag with the same name as a branch shadowed it in
   prune and ls (refs are now resolved as `refs/heads/...`).
-- CI uses actions/checkout@v5 (v4 triggered a Node 20 deprecation warning).
+- CI and release workflows use actions/checkout@v5 (v4 triggered a Node 20
+  deprecation warning). release.yml has not run on a tag since that change.
 
 ## In progress
 - Nothing.
@@ -90,5 +91,8 @@
 - If a branch's reflog is missing (e.g. `core.logAllRefUpdates=false`), prune
   falls back to ancestry and may list a fresh branch once main has moved on;
   dirty worktrees are still kept.
+- `rw prune` skips any branch whose local ref never moved since creation, so a
+  branch checked out from `origin/<branch>` and merged upstream without local
+  commits is never listed (fails safe; `rw rm` removes it).
 - Windows: compiles (`cargo check --target x86_64-pc-windows-msvc`) and is
   built in the release workflow, but is not tested.
