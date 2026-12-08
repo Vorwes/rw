@@ -145,3 +145,81 @@ pub fn render_table<const N: usize>(rows: &[[String; N]]) -> String {
 pub fn warn(msg: &str) {
     eprintln!("rw: warning: {msg}");
 }
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+
+    use super::*;
+    use crate::rex::FakeRex;
+
+    fn git(dir: &Path, args: &[&str]) {
+        let status = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(args)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?}");
+    }
+
+    fn repo() -> (tempfile::TempDir, PathBuf) {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let root = tmp.path().canonicalize().unwrap().join("proj");
+        std::fs::create_dir_all(&root).unwrap();
+        git(&root, &["init", "-q", "-b", "main"]);
+        git(&root, &["commit", "-q", "--allow-empty", "-m", "init"]);
+        (tmp, root)
+    }
+
+    #[test]
+    fn new_and_rm_drive_rex_through_the_trait() {
+        let (_tmp, root) = repo();
+        let rex = FakeRex::default();
+        let config = Config {
+            agent: "agent --flag 'two words'".to_string(),
+            env: [("TARGET".to_string(), "{repo}/t".to_string())].into(),
+            ..Config::default()
+        };
+        let ctx = Context {
+            repo: Repo::discover(&root).unwrap(),
+            config,
+            rex: &rex,
+        };
+
+        let args = new::NewArgs {
+            branch: "feat/x".into(),
+            base: None,
+            agent: Agent::Configured,
+        };
+        new::run(&ctx, &args).unwrap();
+        let wt = root
+            .parent()
+            .unwrap()
+            .join("proj-worktrees")
+            .join("feat")
+            .join("x");
+        let spec = rex.created("feat/x").expect("session created");
+        assert_eq!(spec.cwd, wt);
+        assert_eq!(spec.command, ["agent", "--flag", "two words"]);
+        assert_eq!(
+            spec.env,
+            [("TARGET".to_string(), format!("{}/t", root.display()))]
+        );
+
+        // A second open reuses the session instead of creating another.
+        open::run(&ctx, "feat/x").unwrap();
+        assert_eq!(rex.find("feat/x").unwrap().len(), 1);
+
+        let rm_args = rm::RmArgs {
+            branch: "feat/x".into(),
+            force: false,
+            delete_branch: true,
+        };
+        rm::run(&ctx, &rm_args).unwrap();
+        assert!(rex.sessions().unwrap().is_empty());
+        assert!(!wt.exists());
+    }
+}
