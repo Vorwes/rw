@@ -145,13 +145,16 @@ impl Rex for RexCli {
     }
 }
 
-/// An in-memory Rex for unit tests.
+/// An in-memory Rex for unit tests. Integration tests use a fake `rex`
+/// executable instead (see `tests/common/mod.rs`).
+#[cfg(test)]
 #[derive(Debug, Default)]
 pub struct FakeRex {
     pub sessions: std::cell::RefCell<Vec<(Session, NewSession)>>,
     next: std::cell::Cell<u32>,
 }
 
+#[cfg(test)]
 impl FakeRex {
     /// The session spec created under `label`, if any.
     pub fn created(&self, label: &str) -> Option<NewSession> {
@@ -163,6 +166,7 @@ impl FakeRex {
     }
 }
 
+#[cfg(test)]
 impl Rex for FakeRex {
     fn sessions(&self) -> Result<Vec<Session>> {
         Ok(self
