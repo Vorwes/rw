@@ -1,0 +1,127 @@
+#![cfg(unix)]
+
+mod common;
+
+use common::Env;
+
+/// Create a worktree for `branch` with one commit, merged into main.
+fn merged(env: &Env, branch: &str) {
+    env.ok(&["new", branch]);
+    let file = format!("{}.txt", branch.replace('/', "-"));
+    env.commit(&env.worktree(branch), &file, "x", "work");
+    env.git(&env.repo, &["merge", "-q", "--no-ff", "--no-edit", branch]);
+}
+
+/// Create a worktree for `branch` with one commit that main does not have.
+fn unmerged(env: &Env, branch: &str) {
+    env.ok(&["new", branch]);
+    env.commit(&env.worktree(branch), "u.txt", "u", "unmerged work");
+}
+
+#[test]
+fn lists_merged_worktrees_without_removing_them() {
+    let env = Env::new();
+    merged(&env, "done");
+    unmerged(&env, "wip");
+    env.ok(&["new", "fresh"]);
+
+    let out = env.ok(&["prune"]).stdout();
+    assert!(out.contains("Worktrees merged into main:"), "{out}");
+    assert!(out.contains("done"), "{out}");
+    assert!(!out.contains("wip"), "{out}");
+    assert!(
+        !out.contains("fresh"),
+        "a branch with no commits is not merged: {out}"
+    );
+    assert!(out.contains("rw prune --yes"));
+    assert!(env.worktree("done").is_dir());
+    assert!(env.rex_calls_of("kill").is_empty());
+}
+
+#[test]
+fn yes_removes_merged_worktrees_and_sessions() {
+    let env = Env::new();
+    merged(&env, "done");
+    merged(&env, "feat/also-done");
+    unmerged(&env, "wip");
+    env.ok(&["new", "fresh"]);
+
+    let out = env.ok(&["prune", "--yes"]).stdout();
+    assert!(out.contains("Removed worktree"), "{out}");
+    assert!(!env.worktree("done").exists());
+    assert!(!env.worktree("feat/also-done").exists());
+    assert!(!env.root.join("proj-worktrees/feat").exists());
+    assert!(env.worktree("wip").is_dir());
+    assert!(env.worktree("fresh").is_dir());
+
+    let mut sessions = env.rex_sessions();
+    sessions.sort();
+    assert_eq!(sessions, ["fresh", "wip"]);
+    // Branches are kept; only worktrees are pruned.
+    assert_eq!(env.git(&env.repo, &["branch", "--list", "done"]), "done");
+}
+
+#[test]
+fn yes_keeps_dirty_merged_worktree() {
+    let env = Env::new();
+    merged(&env, "done");
+    std::fs::write(env.worktree("done").join("scratch.txt"), "x").unwrap();
+
+    let listed = env.ok(&["prune"]).stdout();
+    assert!(listed.contains("will be kept"), "{listed}");
+
+    let out = env.ok(&["prune", "--yes"]);
+    assert!(out.stderr().contains("uncommitted changes"));
+    assert!(env.worktree("done").is_dir());
+    assert_eq!(env.rex_sessions(), ["done"]);
+}
+
+#[test]
+fn nothing_to_prune() {
+    let env = Env::new();
+    unmerged(&env, "wip");
+    let out = env.ok(&["prune", "--yes"]).stdout();
+    assert!(out.contains("No worktrees are merged into main."), "{out}");
+}
+
+#[test]
+fn prune_works_from_inside_a_worktree() {
+    let env = Env::new();
+    merged(&env, "done");
+    unmerged(&env, "wip");
+    env.rw(&env.worktree("wip"), &["prune", "--yes"]).success();
+    assert!(!env.worktree("done").exists());
+    assert!(env.worktree("wip").is_dir());
+}
+
+#[test]
+fn prune_measures_against_master_when_there_is_no_main() {
+    let env = Env::new();
+    env.git(&env.repo, &["branch", "-m", "main", "master"]);
+    merged(&env, "done");
+    let out = env.ok(&["prune"]).stdout();
+    assert!(out.contains("merged into master"), "{out}");
+    assert!(out.contains("done"), "{out}");
+}
+
+#[test]
+fn fresh_branch_is_kept_after_main_moves_on() {
+    let env = Env::new();
+    env.ok(&["new", "fresh"]);
+    env.commit(&env.repo, "m.txt", "m", "main moves on");
+    let out = env.ok(&["prune", "--yes"]).stdout();
+    assert!(out.contains("No worktrees are merged"), "{out}");
+    assert!(env.worktree("fresh").is_dir());
+    assert_eq!(env.rex_sessions(), ["fresh"]);
+}
+
+#[test]
+fn fast_forward_merged_branch_is_pruned() {
+    let env = Env::new();
+    env.ok(&["new", "ff"]);
+    env.commit(&env.worktree("ff"), "ff.txt", "x", "work");
+    env.git(&env.repo, &["merge", "-q", "--ff-only", "ff"]);
+    env.commit(&env.repo, "m.txt", "m", "main moves on");
+    env.ok(&["prune", "--yes"]);
+    assert!(!env.worktree("ff").exists());
+}
