@@ -63,6 +63,7 @@ fn run(cli: Cli) -> Result<()> {
                 delete_branch,
             },
         ),
-        other => anyhow::bail!("{other:?} is not implemented yet"),
+        Command::Prune { yes } => commands::prune::run(&ctx, yes),
+        Command::Completions { .. } => unreachable!("handled above"),
     }
 }

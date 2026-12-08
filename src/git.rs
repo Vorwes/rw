@@ -294,6 +294,30 @@ impl Repo {
         self.main.run(args).map(drop)
     }
 
+    /// The full commit ID `rev` points to.
+    pub fn rev_parse(&self, rev: &str) -> Result<String> {
+        self.main
+            .run(["rev-parse", "--verify", &format!("{rev}^{{commit}}")])
+    }
+
+    /// Whether `branch` has pointed at a single commit for its whole recorded
+    /// history, i.e. it never got commits of its own. `false` when there is no
+    /// reflog to tell.
+    pub fn branch_never_moved(&self, branch: &str) -> Result<bool> {
+        let out = self.main.run([
+            "reflog",
+            "show",
+            "--format=%H",
+            &format!("refs/heads/{branch}"),
+            "--",
+        ])?;
+        let mut shas = out.lines();
+        Ok(match shas.next() {
+            Some(first) => shas.all(|s| s == first),
+            None => false,
+        })
+    }
+
     /// Forget worktrees whose directories no longer exist.
     pub fn prune_worktrees(&self) -> Result<()> {
         self.main.run(["worktree", "prune"]).map(drop)
