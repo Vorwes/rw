@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-08
+
 ### Changed
 - `rw ls` marks the worktree you are in with `*`, shows paths under your home
   directory as `~/…`, lists linked worktrees sorted by branch after the main
@@ -38,5 +40,6 @@ All notable changes to this project are documented here. The format follows
   environment.
 - Release binaries for x86_64 Linux (static musl) and Windows.
 
-[Unreleased]: https://github.com/Vorwes/rw/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Vorwes/rw/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Vorwes/rw/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Vorwes/rw/releases/tag/v0.1.0
