@@ -23,6 +23,10 @@
   CHANGELOG.md.
 - Fixed after the release: a tag with the same name as a branch shadowed it in
   prune and ls (refs are now resolved as `refs/heads/...`).
+- Fixed after a code review: inherited `GIT_DIR`/`GIT_WORK_TREE`/
+  `GIT_INDEX_FILE` (set by git hooks) overrode `-C`; rw now strips them. The
+  trait-level unit test is isolated from user git config, and `FakeRex` is
+  compiled only for tests.
 - CI and release workflows use actions/checkout@v5 (v4 triggered a Node 20
   deprecation warning). release.yml has not run on a tag since that change.
 
