@@ -1,5 +1,6 @@
 //! The `rw` subcommands.
 
+pub mod ls;
 pub mod new;
 pub mod open;
 

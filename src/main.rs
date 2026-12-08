@@ -50,6 +50,7 @@ fn run(cli: Cli) -> Result<()> {
             )
         }
         Command::Open { branch } => commands::open::run(&ctx, &branch),
+        Command::Ls => commands::ls::run(&ctx),
         other => anyhow::bail!("{other:?} is not implemented yet"),
     }
 }
