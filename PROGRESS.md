@@ -37,6 +37,10 @@
 - Licensed under MIT (LICENSE, `license = "MIT"` in Cargo.toml, README
   section); release archives include LICENSE from the next release on.
 
+- Fixed issue #2: on Windows `rw` ran the GUI `rex.exe` instead of the
+  `rex.com` CLI, so every Rex call flashed a terminal window. Type-checked and
+  linted for x86_64-pc-windows-msvc; not run on Windows.
+
 ## In progress
 - Nothing.
 
@@ -95,6 +99,16 @@
   and publishes the draft. If `windows` or `publish` fails transiently, rerun
   only the failed jobs (`gh run rerun <id> --failed`); never rerun `linux` once
   the draft exists. Real defects get new commits and a new version tag.
+- Rex on Windows ships `rex.exe` (GUI desktop app) next to `rex.com` (console
+  CLI). Shells pick `rex.com` via PATHEXT, but `Command::new("rex")` only tries
+  `.exe`, and the GUI process gives `rex-server.exe` a new, visible console
+  (issue #2). `RexCli` therefore searches where `Command` would (rw.exe's
+  directory, then PATH; the system directories hold no Rex) and runs the
+  first Rex directory's `rex.com`. It runs `rex` as before if that directory
+  has only `rex.exe`, if it is a relative PATH entry (`.`, `bin`, empty), or
+  if there is no Rex. Any non-directory entry counts as present, so Store app
+  execution aliases (which `is_file` misses) stop the search. Non-Windows
+  platforms always run `rex`.
 - The musl target builds without `musl-tools` (verified locally), so the release
   workflow installs no apt packages.
 
