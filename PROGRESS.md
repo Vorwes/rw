@@ -54,6 +54,9 @@
   `clap_complete::Generator`. Verified with unit/integration tests and against
   `nu 0.117.0` (`source`, `nu --ide-complete`, and `vendor/autoload` in an
   interactive REPL).
+- Released v0.2.0 (https://github.com/Vorwes/rw/releases/tag/v0.2.0) with
+  Nushell completion support (PR #6). Archives include LICENSE; checksums,
+  `rw --version`, and `rw completions nushell` verified.
 
 ## In progress
 - Nothing.
