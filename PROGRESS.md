@@ -41,6 +41,15 @@
   `rex.com` CLI, so every Rex call flashed a terminal window. Type-checked and
   linted for x86_64-pc-windows-msvc; not run on Windows.
 
+- Released v0.1.2 (https://github.com/Vorwes/rw/releases/tag/v0.1.2) with the
+  MIT license, the Windows `rex.com` fix and the `rw prune` fast-forward and
+  expired-reflog fixes (PRs #3 and #4). Archives include LICENSE; checksums
+  and `rw --version` verified.
+- Releases are not automatic: release.yml runs only when a `v*` tag is pushed.
+  To release: bump the version in Cargo.toml (and Cargo.lock), point the README
+  download example at the new tag, date the changelog section, commit
+  `chore: release X.Y.Z` on main, then push an annotated tag `vX.Y.Z`.
+
 ## In progress
 - Nothing.
 
