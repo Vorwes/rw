@@ -51,8 +51,9 @@
   `chore: release X.Y.Z` on main, then push an annotated tag `vX.Y.Z`.
 - Added Nushell completion support (`rw completions nushell`, issue #5) via
   `clap_complete_nushell` and a custom `cli::Shell` enum implementing
-  `clap_complete::Generator`. Verified generated output with tests; not run
-  inside `nu` (not installed locally).
+  `clap_complete::Generator`. Verified with unit/integration tests and against
+  `nu 0.117.0` (`source`, `nu --ide-complete`, and `vendor/autoload` in an
+  interactive REPL).
 
 ## In progress
 - Nothing.
