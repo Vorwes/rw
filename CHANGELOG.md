@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-09
+
 ### Added
 - `rw` is licensed under the MIT License; the LICENSE file ships in the
   release archives.
@@ -65,6 +67,7 @@ All notable changes to this project are documented here. The format follows
   environment.
 - Release binaries for x86_64 Linux (static musl) and Windows.
 
-[Unreleased]: https://github.com/Vorwes/rw/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/Vorwes/rw/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/Vorwes/rw/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Vorwes/rw/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Vorwes/rw/releases/tag/v0.1.0
