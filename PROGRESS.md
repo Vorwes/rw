@@ -49,6 +49,10 @@
   To release: bump the version in Cargo.toml (and Cargo.lock), point the README
   download example at the new tag, date the changelog section, commit
   `chore: release X.Y.Z` on main, then push an annotated tag `vX.Y.Z`.
+- Added Nushell completion support (`rw completions nushell`, issue #5) via
+  `clap_complete_nushell` and a custom `cli::Shell` enum implementing
+  `clap_complete::Generator`. Verified generated output with tests; not run
+  inside `nu` (not installed locally).
 
 ## In progress
 - Nothing.
