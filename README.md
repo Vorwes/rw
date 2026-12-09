@@ -155,12 +155,20 @@ rw prune --yes    # remove it
 
 ### `rw completions`
 
-Prints a completion script for `bash`, `zsh`, `fish`, `elvish` or `powershell`:
+Prints a completion script for `bash`, `zsh`, `fish`, `elvish`, `powershell` or
+`nushell`:
 
 ```sh
 rw completions bash > ~/.local/share/bash-completion/completions/rw
 rw completions zsh > ~/.zfunc/_rw
 rw completions fish > ~/.config/fish/completions/rw.fish
+```
+
+In Nushell:
+
+```nu
+mkdir ($nu.data-dir | path join "vendor/autoload")
+rw completions nushell | save -f ($nu.data-dir | path join "vendor/autoload/rw.nu")
 ```
 
 ## Configuration
