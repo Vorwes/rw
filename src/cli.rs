@@ -1,7 +1,46 @@
 //! Command-line interface definition.
 
-use clap::{Parser, Subcommand};
-use clap_complete::Shell;
+use std::io::Write;
+
+use clap::{Command as ClapCommand, Parser, Subcommand, ValueEnum};
+use clap_complete::{Generator, Shell as ClapShell};
+use clap_complete_nushell::Nushell;
+
+/// Shells supported by `rw completions`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+#[value(rename_all = "lower")]
+pub enum Shell {
+    Bash,
+    Elvish,
+    Fish,
+    Nushell,
+    PowerShell,
+    Zsh,
+}
+
+impl Generator for Shell {
+    fn file_name(&self, name: &str) -> String {
+        match self {
+            Shell::Bash => ClapShell::Bash.file_name(name),
+            Shell::Elvish => ClapShell::Elvish.file_name(name),
+            Shell::Fish => ClapShell::Fish.file_name(name),
+            Shell::Nushell => Nushell.file_name(name),
+            Shell::PowerShell => ClapShell::PowerShell.file_name(name),
+            Shell::Zsh => ClapShell::Zsh.file_name(name),
+        }
+    }
+
+    fn generate(&self, cmd: &ClapCommand, buf: &mut dyn Write) {
+        match self {
+            Shell::Bash => ClapShell::Bash.generate(cmd, buf),
+            Shell::Elvish => ClapShell::Elvish.generate(cmd, buf),
+            Shell::Fish => ClapShell::Fish.generate(cmd, buf),
+            Shell::Nushell => Nushell.generate(cmd, buf),
+            Shell::PowerShell => ClapShell::PowerShell.generate(cmd, buf),
+            Shell::Zsh => ClapShell::Zsh.generate(cmd, buf),
+        }
+    }
+}
 
 /// Manage git worktrees and open Rex sessions with a coding agent in them.
 #[derive(Debug, Parser)]
@@ -57,4 +96,19 @@ pub enum Command {
         /// Shell to generate completions for
         shell: Shell,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shell_file_names() {
+        assert_eq!(Shell::Bash.file_name("rw"), "rw.bash");
+        assert_eq!(Shell::Elvish.file_name("rw"), "rw.elv");
+        assert_eq!(Shell::Fish.file_name("rw"), "rw.fish");
+        assert_eq!(Shell::Nushell.file_name("rw"), "rw.nu");
+        assert_eq!(Shell::PowerShell.file_name("rw"), "_rw.ps1");
+        assert_eq!(Shell::Zsh.file_name("rw"), "_rw");
+    }
 }

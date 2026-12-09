@@ -7,7 +7,7 @@ use common::Env;
 #[test]
 fn prints_completions_outside_a_repository() {
     let env = Env::new();
-    for shell in ["bash", "zsh", "fish", "elvish", "powershell"] {
+    for shell in ["bash", "zsh", "fish", "elvish", "powershell", "nushell"] {
         let out = env
             .rw(&env.home, &["completions", shell])
             .success()
@@ -15,6 +15,31 @@ fn prints_completions_outside_a_repository() {
         assert!(
             out.contains("prune"),
             "{shell} completions mention subcommands"
+        );
+    }
+}
+
+#[test]
+fn nushell_completions_export_subcommands_and_shells() {
+    let env = Env::new();
+    let out = env
+        .rw(&env.home, &["completions", "nushell"])
+        .success()
+        .stdout();
+    for expected in [
+        "export extern rw [",
+        "export extern \"rw new\" [",
+        "export extern \"rw open\" [",
+        "export extern \"rw ls\" [",
+        "export extern \"rw rm\" [",
+        "export extern \"rw prune\" [",
+        "export extern \"rw completions\" [",
+        "\"nushell\"",
+        "export use completions *",
+    ] {
+        assert!(
+            out.contains(expected),
+            "nushell completions missing {expected:?}:\n{out}"
         );
     }
 }
