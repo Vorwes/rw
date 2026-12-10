@@ -1,4 +1,4 @@
-//! `rw`: a git worktree manager that opens Rex sessions with a coding agent.
+//! `rw`: a git worktree manager that opens Rex sessions.
 
 pub mod cli;
 pub mod commands;

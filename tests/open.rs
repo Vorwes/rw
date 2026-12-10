@@ -14,14 +14,42 @@ fn opens_session_for_existing_worktree() {
     std::fs::write(env.root.join("rex.state"), "").unwrap();
 
     let out = env.ok(&["open", "feat/x"]);
-    assert!(out.stdout().contains("Opened Rex session 'feat/x'"));
+    assert!(
+        out.stdout()
+            .contains("Opened Rex session 'feat/x' running a shell"),
+        "{}",
+        out.stdout()
+    );
     let calls = env.rex_calls_of("new");
     assert_eq!(calls.len(), 2);
     let call = &calls[1];
     assert_eq!(call[1], "feat/x");
     let cwd = call.iter().position(|a| a == "--cwd").unwrap() + 1;
     assert_eq!(call[cwd], env.worktree("feat/x").to_str().unwrap());
-    assert_eq!(call.last().unwrap(), "claude");
+    assert!(!call.iter().any(|a| a == "--"), "{call:?}");
+}
+
+#[test]
+fn open_runs_configured_agent() {
+    let env = Env::new();
+    env.write(
+        &env.repo.join(".rw.toml"),
+        "agent = \"codex --full-auto\"\n",
+    );
+    env.ok(&["new", "feat/x", "--no-agent"]);
+    std::fs::write(env.root.join("rex.state"), "").unwrap();
+
+    let out = env.ok(&["open", "feat/x"]);
+    assert!(
+        out.stdout().contains("running `codex --full-auto`"),
+        "{}",
+        out.stdout()
+    );
+    let calls = env.rex_calls_of("new");
+    assert_eq!(calls.len(), 2);
+    let call = &calls[1];
+    let sep = call.iter().position(|a| a == "--").unwrap();
+    assert_eq!(&call[sep + 1..], ["codex", "--full-auto"]);
 }
 
 #[test]

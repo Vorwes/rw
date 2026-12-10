@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- `rw new` and `rw open` now open the user's default shell by default instead of
+  running `claude`. Set `agent` in `~/.config/rw/config.toml` or `.rw.toml` (or
+  pass `--agent`) to launch an agent automatically.
+
 ## [0.2.0] - 2026-12-09
 
 ### Added
