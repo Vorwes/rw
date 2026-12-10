@@ -67,6 +67,9 @@
   command opened when no `agent` runs or `--no-agent` is passed (e.g.
   `shell = "nu.exe"` on Windows, where Rex's CLI ignores the desktop app's
   client-side custom startup command and defaults to PowerShell).
+- Released v0.4.0 (https://github.com/Vorwes/rw/releases/tag/v0.4.0) with the
+  `shell` config option (PR #10). Archives include LICENSE; checksums,
+  `rw --version`, and `rw new --help` verified.
 
 ## In progress
 - Nothing.
