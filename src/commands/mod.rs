@@ -42,15 +42,31 @@ pub enum Agent {
     None,
 }
 
+/// The resolved command to start in a new Rex session.
+enum SessionCommand<'a> {
+    Agent(&'a str),
+    Shell(&'a str),
+    DefaultShell,
+}
+
 impl Agent {
-    /// The command line as written, or `None` for a plain shell.
-    fn command_line<'a>(&'a self, config: &'a Config) -> Option<&'a str> {
-        match self {
+    /// Decide what to run: an explicit or configured agent, else the
+    /// configured shell, else Rex's default shell.
+    fn resolve<'a>(&'a self, config: &'a Config) -> SessionCommand<'a> {
+        let agent_cmd = match self {
             Agent::Configured => Some(config.agent.as_str()),
             Agent::Command(cmd) => Some(cmd.as_str()),
             Agent::None => None,
         }
-        .filter(|cmd| !cmd.trim().is_empty())
+        .filter(|cmd| !cmd.trim().is_empty());
+
+        if let Some(cmd) = agent_cmd {
+            return SessionCommand::Agent(cmd);
+        }
+        if !config.shell.trim().is_empty() {
+            return SessionCommand::Shell(config.shell.as_str());
+        }
+        SessionCommand::DefaultShell
     }
 }
 
@@ -60,12 +76,18 @@ pub fn open_session(ctx: &Context, branch: &str, path: &Path, agent: &Agent) -> 
         println!("Rex session '{branch}' is already open ({})", existing.id);
         return Ok(());
     }
-    let line = agent.command_line(&ctx.config);
-    let command = match line {
-        Some(line) => {
-            shellwords::split(line).map_err(|e| anyhow::anyhow!("invalid agent command: {e}"))?
+    let (command, what) = match agent.resolve(&ctx.config) {
+        SessionCommand::Agent(line) => {
+            let words = shellwords::split(line)
+                .map_err(|e| anyhow::anyhow!("invalid agent command: {e}"))?;
+            (words, format!("`{}`", line.trim()))
         }
-        None => Vec::new(),
+        SessionCommand::Shell(line) => {
+            let words = shellwords::split(line)
+                .map_err(|e| anyhow::anyhow!("invalid shell command: {e}"))?;
+            (words, format!("`{}`", line.trim()))
+        }
+        SessionCommand::DefaultShell => (Vec::new(), "a shell".to_string()),
     };
     let session = NewSession {
         label: branch.to_string(),
@@ -74,7 +96,6 @@ pub fn open_session(ctx: &Context, branch: &str, path: &Path, agent: &Agent) -> 
         command,
     };
     let id = ctx.rex.create(&session)?;
-    let what = line.map_or_else(|| "a shell".to_string(), |l| format!("`{}`", l.trim()));
     println!("Opened Rex session '{branch}' running {what} ({id})");
     Ok(())
 }

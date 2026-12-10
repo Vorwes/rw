@@ -93,6 +93,23 @@ fn empty_agent_opens_a_shell() {
 }
 
 #[test]
+fn empty_repo_agent_falls_back_to_user_shell() {
+    let env = Env::new();
+    env.write(
+        &env.home.join(".config/rw/config.toml"),
+        "agent = \"claude\"\nshell = \"nu.exe\"\n",
+    );
+    env.write(&env.repo.join(".rw.toml"), "agent = \"\"\n");
+    let out = env.ok(&["new", "b"]);
+    assert!(
+        out.stdout().contains("running `nu.exe`"),
+        "{}",
+        out.stdout()
+    );
+    assert_eq!(command_of(&env.rex_calls_of("new")[0]), ["nu.exe"]);
+}
+
+#[test]
 fn copy_does_not_overwrite_tracked_files() {
     let env = Env::new();
     env.write(
@@ -122,6 +139,15 @@ fn unbalanced_quote_in_agent_is_an_error() {
     let env = Env::new();
     env.rw(&env.repo, &["new", "b", "--agent", "claude 'oops"])
         .failure("invalid agent command");
+    assert!(env.rex_calls_of("new").is_empty());
+}
+
+#[test]
+fn unbalanced_quote_in_shell_is_an_error() {
+    let env = Env::new();
+    env.write(&env.repo.join(".rw.toml"), "shell = \"nu 'oops\"\n");
+    env.rw(&env.repo, &["new", "b"])
+        .failure("invalid shell command");
     assert!(env.rex_calls_of("new").is_empty());
 }
 

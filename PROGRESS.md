@@ -63,6 +63,10 @@
 - Released v0.3.0 (https://github.com/Vorwes/rw/releases/tag/v0.3.0) with the
   default-shell change (PR #8). Archives include LICENSE; checksums,
   `rw --version`, and `rw new --help` verified.
+- Added `shell` config option (issue #9) so users can configure the shell
+  command opened when no `agent` runs or `--no-agent` is passed (e.g.
+  `shell = "nu.exe"` on Windows, where Rex's CLI ignores the desktop app's
+  client-side custom startup command and defaults to PowerShell).
 
 ## In progress
 - Nothing.
@@ -89,8 +93,8 @@
   An existing local branch is checked out; otherwise `origin/<branch>` is tracked
   if it exists; otherwise a new branch is made from `--base`/HEAD. `--base` with an
   existing branch is an error.
-- `rw open` runs the configured agent, or the default shell if none is
-  configured (it has no flags in the spec).
+- `rw open` runs the configured agent, else the configured shell, else Rex's
+  default shell (it has no flags in the spec).
 - `setup` is a string or a list of strings, each run with `sh -c` (`cmd /C` on
   Windows) in the new worktree, with the session env plus `RW_BRANCH`,
   `RW_WORKTREE` and `RW_REPO`. A failing step stops `rw new` before the session

@@ -153,6 +153,86 @@ fn no_agent_overrides_configured_agent() {
 }
 
 #[test]
+fn configured_shell_runs_when_no_agent_is_set() {
+    let env = Env::new();
+    env.write(
+        &env.home.join(".config/rw/config.toml"),
+        "shell = \"nu.exe --login\"\n",
+    );
+    let out = env.ok(&["new", "b"]);
+    assert!(
+        out.stdout().contains("running `nu.exe --login`"),
+        "{}",
+        out.stdout()
+    );
+    let call = session_new_call(&env, "b");
+    assert_eq!(command_of(&call), ["nu.exe", "--login"]);
+}
+
+#[test]
+fn no_agent_uses_configured_shell() {
+    let env = Env::new();
+    env.write(
+        &env.home.join(".config/rw/config.toml"),
+        "shell = \"nu.exe\"\n",
+    );
+    env.write(&env.repo.join(".rw.toml"), "agent = \"claude\"\n");
+    let out = env.ok(&["new", "b", "--no-agent"]);
+    assert!(
+        out.stdout().contains("running `nu.exe`"),
+        "{}",
+        out.stdout()
+    );
+    let call = session_new_call(&env, "b");
+    assert_eq!(command_of(&call), ["nu.exe"]);
+}
+
+#[test]
+fn agent_takes_precedence_over_configured_shell() {
+    let env = Env::new();
+    env.write(
+        &env.home.join(".config/rw/config.toml"),
+        "shell = \"nu.exe\"\n",
+    );
+    env.write(&env.repo.join(".rw.toml"), "agent = \"claude\"\n");
+    env.ok(&["new", "a"]);
+    assert_eq!(command_of(&session_new_call(&env, "a")), ["claude"]);
+
+    env.ok(&["new", "b", "--agent", "codex"]);
+    assert_eq!(command_of(&session_new_call(&env, "b")), ["codex"]);
+}
+
+#[test]
+fn whitespace_only_shell_opens_default_shell() {
+    let env = Env::new();
+    env.write(&env.repo.join(".rw.toml"), "shell = \"   \\t  \"\n");
+    let out = env.ok(&["new", "b"]);
+    assert!(out.stdout().contains("running a shell"), "{}", out.stdout());
+    let call = session_new_call(&env, "b");
+    assert!(command_of(&call).is_empty(), "{call:?}");
+    assert!(!call.iter().any(|a| a == "--"), "{call:?}");
+}
+
+#[test]
+fn repo_shell_overrides_user_shell() {
+    let env = Env::new();
+    env.write(
+        &env.home.join(".config/rw/config.toml"),
+        "shell = \"nu.exe\"\n",
+    );
+    env.write(&env.repo.join(".rw.toml"), "shell = \"fish\"\n");
+    env.ok(&["new", "one"]);
+    assert_eq!(command_of(&session_new_call(&env, "one")), ["fish"]);
+
+    env.write(&env.repo.join(".rw.toml"), "shell = \"\"\n");
+    let out = env.ok(&["new", "two"]);
+    assert!(out.stdout().contains("running a shell"), "{}", out.stdout());
+    let call = session_new_call(&env, "two");
+    assert!(command_of(&call).is_empty(), "{call:?}");
+    assert!(!call.iter().any(|a| a == "--"), "{call:?}");
+}
+
+#[test]
 fn agent_and_no_agent_conflict() {
     let env = Env::new();
     let out = env.rw(&env.repo, &["new", "b", "--agent", "x", "--no-agent"]);

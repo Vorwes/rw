@@ -59,10 +59,10 @@ pub enum Command {
         /// Start point for a new branch (default: HEAD)
         #[arg(long, value_name = "REF")]
         base: Option<String>,
-        /// Agent command to run instead of the default shell or configured agent
+        /// Agent command to run instead of the shell or configured agent
         #[arg(long, value_name = "CMD", conflicts_with = "no_agent")]
         agent: Option<String>,
-        /// Open the session with a plain shell, ignoring any configured agent
+        /// Open the session with a shell, ignoring any configured agent
         #[arg(long)]
         no_agent: bool,
     },

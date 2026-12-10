@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `shell` config option in `~/.config/rw/config.toml` and `.rw.toml` to specify
+  the shell command opened when no `agent` is configured or `--no-agent` is
+  passed (for example `shell = "nu.exe"` on Windows, where `rex new` otherwise
+  defaults to PowerShell).
+
 ## [0.3.0] - 2026-12-10
 
 ### Changed

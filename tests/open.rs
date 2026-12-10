@@ -53,6 +53,29 @@ fn open_runs_configured_agent() {
 }
 
 #[test]
+fn open_runs_configured_shell() {
+    let env = Env::new();
+    env.write(
+        &env.home.join(".config/rw/config.toml"),
+        "shell = \"nu.exe\"\n",
+    );
+    env.ok(&["new", "feat/x"]);
+    std::fs::write(env.root.join("rex.state"), "").unwrap();
+
+    let out = env.ok(&["open", "feat/x"]);
+    assert!(
+        out.stdout().contains("running `nu.exe`"),
+        "{}",
+        out.stdout()
+    );
+    let calls = env.rex_calls_of("new");
+    assert_eq!(calls.len(), 2);
+    let call = &calls[1];
+    let sep = call.iter().position(|a| a == "--").unwrap();
+    assert_eq!(&call[sep + 1..], ["nu.exe"]);
+}
+
+#[test]
 fn open_reuses_existing_session() {
     let env = Env::new();
     env.ok(&["new", "b"]);
