@@ -60,6 +60,9 @@
 - Changed default `agent` from `"claude"` to `""` (issue #7) so `rw new` and
   `rw open` open the user's default shell by default unless `agent` is
   configured or `--agent` is passed.
+- Released v0.3.0 (https://github.com/Vorwes/rw/releases/tag/v0.3.0) with the
+  default-shell change (PR #8). Archives include LICENSE; checksums,
+  `rw --version`, and `rw new --help` verified.
 
 ## In progress
 - Nothing.
