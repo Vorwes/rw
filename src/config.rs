@@ -7,6 +7,7 @@ use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
 pub const DEFAULT_AGENT: &str = "";
+pub const DEFAULT_SHELL: &str = "";
 pub const DEFAULT_WORKTREE_DIR: &str = "{repo}-worktrees/{branch}";
 pub const REPO_CONFIG_FILE: &str = ".rw.toml";
 
@@ -15,6 +16,7 @@ pub const REPO_CONFIG_FILE: &str = ".rw.toml";
 #[serde(deny_unknown_fields)]
 struct Layer {
     agent: Option<String>,
+    shell: Option<String>,
     worktree_dir: Option<String>,
     setup: Option<Steps>,
     #[serde(default)]
@@ -43,8 +45,10 @@ impl From<Steps> for Vec<String> {
 /// The effective configuration after merging all layers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
-    /// Agent command line, split into words when a session is opened (empty opens the default shell).
+    /// Agent command line, split into words when a session is opened (empty opens a shell).
     pub agent: String,
+    /// Shell command line used when no agent runs (empty lets Rex pick its default shell).
+    pub shell: String,
     /// Template for a new worktree's path (relative paths are relative to the repo root).
     pub worktree_dir: String,
     /// Shell commands run in a new worktree, in order.
@@ -60,6 +64,7 @@ impl Default for Config {
     fn default() -> Self {
         Config {
             agent: DEFAULT_AGENT.to_string(),
+            shell: DEFAULT_SHELL.to_string(),
             worktree_dir: DEFAULT_WORKTREE_DIR.to_string(),
             setup: Vec::new(),
             copy: BTreeMap::new(),
@@ -95,6 +100,9 @@ impl Config {
         let layer: Layer = toml::from_str(text)?;
         if let Some(agent) = layer.agent {
             self.agent = agent;
+        }
+        if let Some(shell) = layer.shell {
+            self.shell = shell;
         }
         if let Some(dir) = layer.worktree_dir {
             if dir.trim().is_empty() {
@@ -210,6 +218,7 @@ mod tests {
     fn defaults() {
         let c = Config::default();
         assert_eq!(c.agent, "");
+        assert_eq!(c.shell, "");
         assert!(c.setup.is_empty());
     }
 
@@ -219,6 +228,17 @@ mod tests {
         c.apply_str("agent = \"aider\"\n").unwrap();
         c.apply_str("agent = \"\"\n").unwrap();
         assert_eq!(c.agent, "");
+    }
+
+    #[test]
+    fn repo_shell_overrides_user_shell() {
+        let mut c = Config::default();
+        c.apply_str("shell = \"nu.exe\"\n").unwrap();
+        assert_eq!(c.shell, "nu.exe");
+        c.apply_str("shell = \"fish\"\n").unwrap();
+        assert_eq!(c.shell, "fish");
+        c.apply_str("shell = \"\"\n").unwrap();
+        assert_eq!(c.shell, "");
     }
 
     #[test]

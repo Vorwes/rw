@@ -67,11 +67,10 @@ agent).
 - If the branch exists locally, it is checked out. If only `origin/<branch>`
   exists, a local branch tracking it is created. Otherwise a new branch is made
   from `--base` (default: `HEAD` of the worktree you run `rw` in).
-- `--agent CMD` runs `CMD` instead of the default shell or configured agent.
-  The command is split into words like a shell would (quotes and backslashes
-  work).
-- `--no-agent` opens the session with a plain shell, overriding any configured
-  agent.
+- `--agent CMD` runs `CMD` instead of the shell or configured agent. The
+  command is split into words like a shell would (quotes and backslashes work).
+- `--no-agent` opens the session with a shell (the configured `shell`, or Rex's
+  default shell), overriding any configured agent.
 - If a Rex session with that label already exists, it is reused.
 
 ```sh
@@ -83,9 +82,9 @@ rw new spike --agent 'codex --full-auto'
 
 ### `rw open`
 
-Opens a Rex session (running the default shell, or the configured agent) for a
-branch that already has a worktree, unless a session with that label is already
-open.
+Opens a Rex session (running the configured `agent`, else the configured
+`shell`, else Rex's default shell) for a branch that already has a worktree,
+unless a session with that label is already open.
 
 ```sh
 rw open feat/search
@@ -176,15 +175,22 @@ rw completions nushell | save -f ($nu.data-dir | path join "vendor/autoload/rw.n
 
 ## Configuration
 
-`rw` reads `~/.config/rw/config.toml` (or `$XDG_CONFIG_HOME/rw/config.toml`),
-then `.rw.toml` in the root of the main checkout. Settings in `.rw.toml`
-override the user config: `agent`, `worktree_dir` and `setup` are replaced,
-while the `copy` and `env` tables are merged key by key. Every key is optional.
+`rw` reads `~/.config/rw/config.toml` (or `$XDG_CONFIG_HOME/rw/config.toml`;
+on Windows, `%USERPROFILE%\.config\rw\config.toml`), then `.rw.toml` in the
+root of the main checkout. Settings in `.rw.toml` override the user config:
+`agent`, `shell`, `worktree_dir` and `setup` are replaced, while the `copy` and
+`env` tables are merged key by key. Every key is optional.
 
 ```toml
-# Agent command run in new sessions. Default: "" (the user's default shell).
+# Agent command run in new sessions. Default: "" (open a shell).
 # Set it to a command such as "claude" to launch an agent automatically.
 agent = "claude"
+
+# Shell command run when no agent is configured or --no-agent is passed.
+# Default: "" (Rex's server default shell: $SHELL on Unix, PowerShell on
+# Windows). Set this if you use a custom shell (e.g. "nu.exe" on Windows,
+# where Rex's CLI does not read the Rex desktop app's startup command setting).
+shell = "nu.exe"
 
 # Where worktrees go. Relative paths are relative to the main checkout.
 # Default: "{repo}-worktrees/{branch}"
