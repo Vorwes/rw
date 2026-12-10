@@ -25,8 +25,8 @@ Each release also has a `SHA256SUMS` file. Windows builds are provided but are
 less tested than the Linux build.
 
 ```sh
-curl -LO https://github.com/Vorwes/rw/releases/download/v0.2.0/rw-0.2.0-x86_64-unknown-linux-musl.tar.gz
-tar xzf rw-0.2.0-x86_64-unknown-linux-musl.tar.gz
+curl -LO https://github.com/Vorwes/rw/releases/download/v0.3.0/rw-0.3.0-x86_64-unknown-linux-musl.tar.gz
+tar xzf rw-0.3.0-x86_64-unknown-linux-musl.tar.gz
 install -m 755 rw ~/.local/bin/
 ```
 
