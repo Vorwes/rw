@@ -82,6 +82,10 @@ fn absolute_worktree_dir_template() {
 #[test]
 fn empty_agent_opens_a_shell() {
     let env = Env::new();
+    env.write(
+        &env.home.join(".config/rw/config.toml"),
+        "agent = \"claude\"\n",
+    );
     env.write(&env.repo.join(".rw.toml"), "agent = \"\"\n");
     let out = env.ok(&["new", "b"]);
     assert!(out.stdout().contains("running a shell"), "{}", out.stdout());

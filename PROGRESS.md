@@ -57,6 +57,9 @@
 - Released v0.2.0 (https://github.com/Vorwes/rw/releases/tag/v0.2.0) with
   Nushell completion support (PR #6). Archives include LICENSE; checksums,
   `rw --version`, and `rw completions nushell` verified.
+- Changed default `agent` from `"claude"` to `""` (issue #7) so `rw new` and
+  `rw open` open the user's default shell by default unless `agent` is
+  configured or `--agent` is passed.
 
 ## In progress
 - Nothing.
@@ -83,7 +86,8 @@
   An existing local branch is checked out; otherwise `origin/<branch>` is tracked
   if it exists; otherwise a new branch is made from `--base`/HEAD. `--base` with an
   existing branch is an error.
-- `rw open` runs the configured agent (it has no flags in the spec).
+- `rw open` runs the configured agent, or the default shell if none is
+  configured (it has no flags in the spec).
 - `setup` is a string or a list of strings, each run with `sh -c` (`cmd /C` on
   Windows) in the new worktree, with the session env plus `RW_BRANCH`,
   `RW_WORKTREE` and `RW_REPO`. A failing step stops `rw new` before the session

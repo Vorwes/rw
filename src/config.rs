@@ -6,7 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
-pub const DEFAULT_AGENT: &str = "claude";
+pub const DEFAULT_AGENT: &str = "";
 pub const DEFAULT_WORKTREE_DIR: &str = "{repo}-worktrees/{branch}";
 pub const REPO_CONFIG_FILE: &str = ".rw.toml";
 
@@ -43,7 +43,7 @@ impl From<Steps> for Vec<String> {
 /// The effective configuration after merging all layers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
-    /// Agent command line, split into words when a session is opened.
+    /// Agent command line, split into words when a session is opened (empty opens the default shell).
     pub agent: String,
     /// Template for a new worktree's path (relative paths are relative to the repo root).
     pub worktree_dir: String,
@@ -209,8 +209,16 @@ mod tests {
     #[test]
     fn defaults() {
         let c = Config::default();
-        assert_eq!(c.agent, "claude");
+        assert_eq!(c.agent, "");
         assert!(c.setup.is_empty());
+    }
+
+    #[test]
+    fn repo_empty_agent_overrides_user_agent() {
+        let mut c = Config::default();
+        c.apply_str("agent = \"aider\"\n").unwrap();
+        c.apply_str("agent = \"\"\n").unwrap();
+        assert_eq!(c.agent, "");
     }
 
     #[test]

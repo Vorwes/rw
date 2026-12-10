@@ -42,7 +42,7 @@ impl Generator for Shell {
     }
 }
 
-/// Manage git worktrees and open Rex sessions with a coding agent in them.
+/// Manage git worktrees and open Rex sessions in them.
 #[derive(Debug, Parser)]
 #[command(name = "rw", version, about, propagate_version = true)]
 pub struct Cli {
@@ -52,17 +52,17 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Create a worktree for BRANCH and open a Rex session running the agent
+    /// Create a worktree for BRANCH and open a Rex session in it
     New {
         /// Branch to create or check out
         branch: String,
         /// Start point for a new branch (default: HEAD)
         #[arg(long, value_name = "REF")]
         base: Option<String>,
-        /// Agent command to run instead of the configured one
+        /// Agent command to run instead of the default shell or configured agent
         #[arg(long, value_name = "CMD", conflicts_with = "no_agent")]
         agent: Option<String>,
-        /// Open the session with a plain shell instead of an agent
+        /// Open the session with a plain shell, ignoring any configured agent
         #[arg(long)]
         no_agent: bool,
     },

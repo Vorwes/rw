@@ -24,17 +24,19 @@ fn command_of(call: &[String]) -> Vec<String> {
 }
 
 #[test]
-fn creates_worktree_and_opens_session_with_default_agent() {
+fn creates_worktree_and_opens_session_with_default_shell() {
     let env = Env::new();
     let out = env.ok(&["new", "feature"]);
     let wt = env.worktree("feature");
     assert!(wt.join("README.md").is_file());
     assert_eq!(env.git(&wt, &["branch", "--show-current"]), "feature");
     assert!(out.stdout().contains("Created worktree"));
+    assert!(out.stdout().contains("running a shell"), "{}", out.stdout());
 
     let call = session_new_call(&env, "feature");
     assert_eq!(arg_after(&call, "--cwd"), Some(wt.to_str().unwrap()));
-    assert_eq!(command_of(&call), ["claude"]);
+    assert!(command_of(&call).is_empty(), "{call:?}");
+    assert!(!call.iter().any(|a| a == "--"), "{call:?}");
     assert_eq!(env.rex_sessions(), ["feature"]);
 }
 
@@ -112,6 +114,42 @@ fn agent_flag_is_split_into_words() {
     env.ok(&["new", "b", "--agent", "aider --message 'fix the bug'"]);
     let call = session_new_call(&env, "b");
     assert_eq!(command_of(&call), ["aider", "--message", "fix the bug"]);
+}
+
+#[test]
+fn agent_flag_overrides_configured_agent() {
+    let env = Env::new();
+    env.write(&env.repo.join(".rw.toml"), "agent = \"claude\"\n");
+    let out = env.ok(&["new", "b", "--agent", "codex --full-auto"]);
+    assert!(
+        out.stdout().contains("running `codex --full-auto`"),
+        "{}",
+        out.stdout()
+    );
+    let call = session_new_call(&env, "b");
+    assert_eq!(command_of(&call), ["codex", "--full-auto"]);
+}
+
+#[test]
+fn whitespace_only_agent_opens_a_shell() {
+    let env = Env::new();
+    env.write(&env.repo.join(".rw.toml"), "agent = \"   \\t  \"\n");
+    let out = env.ok(&["new", "b"]);
+    assert!(out.stdout().contains("running a shell"), "{}", out.stdout());
+    let call = session_new_call(&env, "b");
+    assert!(command_of(&call).is_empty(), "{call:?}");
+    assert!(!call.iter().any(|a| a == "--"), "{call:?}");
+}
+
+#[test]
+fn no_agent_overrides_configured_agent() {
+    let env = Env::new();
+    env.write(&env.repo.join(".rw.toml"), "agent = \"claude\"\n");
+    let out = env.ok(&["new", "b", "--no-agent"]);
+    assert!(out.stdout().contains("running a shell"), "{}", out.stdout());
+    let call = session_new_call(&env, "b");
+    assert!(command_of(&call).is_empty(), "{call:?}");
+    assert!(!call.iter().any(|a| a == "--"), "{call:?}");
 }
 
 #[test]

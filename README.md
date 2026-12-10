@@ -1,9 +1,8 @@
 # rw
 
-`rw` is a git worktree manager for people who run coding agents in the
-Rex terminal multiplexer. One command creates a worktree for
-a branch and opens a Rex session, labelled with the branch, with your agent
-running in it.
+`rw` is a git worktree manager for the Rex terminal multiplexer. One command
+creates a worktree for a branch and opens a Rex session in it, labelled with
+the branch, running your default shell (or a configured coding agent).
 
 ```console
 $ rw new fix/login-timeout
@@ -11,7 +10,7 @@ Created worktree /src/myapp-worktrees/fix/login-timeout (new branch from HEAD)
 Copied .env.example -> .env
 Running setup: npm ci
 ...
-Opened Rex session 'fix/login-timeout' running `claude` (session:01a2…)
+Opened Rex session 'fix/login-timeout' running a shell (session:01a2…)
 ```
 
 ## Download
@@ -62,27 +61,31 @@ branch names may contain slashes (`feat/x` becomes `<repo>-worktrees/feat/x`).
 
 Creates a worktree at `<repo>-worktrees/<branch>` (configurable), copies the
 configured files into it, runs the setup steps, and opens a Rex session labelled
-with the branch, in the worktree, running the agent.
+with the branch, in the worktree, running your default shell (or the configured
+agent).
 
 - If the branch exists locally, it is checked out. If only `origin/<branch>`
   exists, a local branch tracking it is created. Otherwise a new branch is made
   from `--base` (default: `HEAD` of the worktree you run `rw` in).
-- `--agent CMD` runs `CMD` instead of the configured agent. The command is split
-  into words like a shell would (quotes and backslashes work).
-- `--no-agent` opens the session with a plain shell.
+- `--agent CMD` runs `CMD` instead of the default shell or configured agent.
+  The command is split into words like a shell would (quotes and backslashes
+  work).
+- `--no-agent` opens the session with a plain shell, overriding any configured
+  agent.
 - If a Rex session with that label already exists, it is reused.
 
 ```sh
-rw new feat/search                     # new branch from HEAD, run the agent
+rw new feat/search                     # new branch from HEAD, default shell (or configured agent)
 rw new hotfix --base v1.4.2            # new branch from a tag
-rw new review/pr-88 --no-agent         # existing branch, just a shell
+rw new review/pr-88 --no-agent         # existing branch, plain shell even if agent is configured
 rw new spike --agent 'codex --full-auto'
 ```
 
 ### `rw open`
 
-Opens a Rex session (running the configured agent) for a branch that already
-has a worktree, unless a session with that label is already open.
+Opens a Rex session (running the default shell, or the configured agent) for a
+branch that already has a worktree, unless a session with that label is already
+open.
 
 ```sh
 rw open feat/search
@@ -179,8 +182,8 @@ override the user config: `agent`, `worktree_dir` and `setup` are replaced,
 while the `copy` and `env` tables are merged key by key. Every key is optional.
 
 ```toml
-# Agent command run in new sessions. Default: "claude".
-# Set it to "" to open a plain shell by default.
+# Agent command run in new sessions. Default: "" (the user's default shell).
+# Set it to a command such as "claude" to launch an agent automatically.
 agent = "claude"
 
 # Where worktrees go. Relative paths are relative to the main checkout.
