@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
 ### Added
 - `shell` config option in `~/.config/rw/config.toml` and `.rw.toml` to specify
   the shell command opened when no `agent` is configured or `--no-agent` is
@@ -85,7 +87,8 @@ All notable changes to this project are documented here. The format follows
   environment.
 - Release binaries for x86_64 Linux (static musl) and Windows.
 
-[Unreleased]: https://github.com/Vorwes/rw/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Vorwes/rw/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Vorwes/rw/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Vorwes/rw/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Vorwes/rw/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/Vorwes/rw/compare/v0.1.1...v0.1.2
