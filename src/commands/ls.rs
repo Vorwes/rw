@@ -73,7 +73,7 @@ fn row(
         (None, Some(head)) => format!("({})", short(head)),
         (None, None) => "(none)".to_string(),
     };
-    let status = if !wt.path.is_dir() {
+    let mut status = if !wt.path.is_dir() {
         "missing".to_string()
     } else {
         match is_dirty(&wt.path) {
@@ -82,6 +82,9 @@ fn row(
             Err(_) => "?".to_string(),
         }
     };
+    if wt.locked {
+        status.push_str(",locked");
+    }
     let rev = wt.head.clone().unwrap_or_else(|| "HEAD".to_string());
     let ahead_behind = match default {
         Some(default) => match repo.ahead_behind(&default.refname, &rev) {

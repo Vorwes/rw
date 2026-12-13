@@ -98,6 +98,17 @@ fn ls_shows_detached_and_missing_worktrees() {
 }
 
 #[test]
+fn ls_shows_locks_without_hiding_untracked_changes() {
+    let env = Env::new();
+    env.git(&env.repo, &["config", "status.showUntrackedFiles", "no"]);
+    env.ok(&["new", "b"]);
+    let wt = env.worktree("b");
+    env.git(&env.repo, &["worktree", "lock", wt.to_str().unwrap()]);
+    env.write(&wt.join("notes.txt"), "keep me");
+    assert_eq!(row(&env.ok(&["ls"]).stdout(), "b")[2], "dirty,locked");
+}
+
+#[test]
 fn ls_survives_rex_failure() {
     let mut env = Env::new();
     env.rex_fail = Some("ls".into());
