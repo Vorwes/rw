@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
 ### Added
 - In a terminal, `rw rm` lists untracked files and asks before discarding
   them when there are no tracked changes. The default is to keep them.
@@ -98,7 +100,8 @@ All notable changes to this project are documented here. The format follows
   environment.
 - Release binaries for x86_64 Linux (static musl) and Windows.
 
-[Unreleased]: https://github.com/Vorwes/rw/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Vorwes/rw/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Vorwes/rw/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Vorwes/rw/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Vorwes/rw/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Vorwes/rw/compare/v0.1.2...v0.2.0
