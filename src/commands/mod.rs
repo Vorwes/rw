@@ -100,9 +100,17 @@ pub fn open_session(ctx: &Context, branch: &str, path: &Path, agent: &Agent) -> 
     Ok(())
 }
 
-/// Kill every Rex session labelled `branch`. Rex failures become warnings so a
-/// missing or stopped Rex does not block removing a worktree.
-pub fn close_sessions(ctx: &Context, branch: &str) {
+fn remove_worktree(ctx: &Context, path: &Path, branch: &str, force: bool) -> Result<()> {
+    // Git can remove a missing worktree by path. A repository-wide prune
+    // would also forget unrelated checkouts on unmounted disks.
+    ctx.repo.remove_worktree(path, force)?;
+    remove_empty_parents(path, branch);
+    close_sessions(ctx, branch);
+    Ok(())
+}
+
+/// Close sessions only after Git succeeds. Rex failures are warnings.
+fn close_sessions(ctx: &Context, branch: &str) {
     let sessions = match ctx.rex.find(branch) {
         Ok(sessions) => sessions,
         Err(err) => {
@@ -123,7 +131,7 @@ pub fn close_sessions(ctx: &Context, branch: &str) {
 
 /// After removing the worktree for a slashed branch such as `feat/x`, remove the
 /// directories its slashes created (`feat/`) if they are now empty.
-pub fn remove_empty_parents(path: &Path, branch: &str) {
+fn remove_empty_parents(path: &Path, branch: &str) {
     let branch_path: PathBuf = branch.split('/').collect();
     if !path.ends_with(&branch_path) {
         return;

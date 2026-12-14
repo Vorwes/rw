@@ -2,7 +2,7 @@
 
 use anyhow::{Context as _, Result, bail};
 
-use super::{Context, close_sessions, remove_empty_parents};
+use super::{Context, remove_worktree};
 use crate::git::is_dirty;
 
 pub struct RmArgs {
@@ -24,22 +24,20 @@ pub fn run(ctx: &Context, args: &RmArgs) -> Result<()> {
         );
     }
 
-    let exists = wt.path.is_dir();
-    if exists && !args.force && is_dirty(&wt.path)? {
+    if wt.locked {
+        bail!(
+            "worktree {} is locked; unlock it with `git worktree unlock` before removing it",
+            wt.path.display()
+        );
+    }
+    if !args.force && wt.path.is_dir() && is_dirty(&wt.path)? {
         bail!(
             "worktree {} has uncommitted changes; commit or stash them, or pass --force",
             wt.path.display()
         );
     }
 
-    close_sessions(ctx, branch);
-
-    if exists {
-        repo.remove_worktree(&wt.path, args.force)?;
-        remove_empty_parents(&wt.path, branch);
-    } else {
-        repo.prune_worktrees()?;
-    }
+    remove_worktree(ctx, &wt.path, branch, args.force)?;
     println!("Removed worktree {}", wt.path.display());
 
     if args.delete_branch {

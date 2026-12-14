@@ -69,6 +69,7 @@ fn yes_removes_merged_worktrees_and_sessions() {
 #[test]
 fn yes_keeps_dirty_merged_worktree() {
     let env = Env::new();
+    env.git(&env.repo, &["config", "status.showUntrackedFiles", "no"]);
     merged(&env, "done");
     std::fs::write(env.worktree("done").join("scratch.txt"), "x").unwrap();
 
@@ -79,6 +80,48 @@ fn yes_keeps_dirty_merged_worktree() {
     assert!(out.stderr().contains("uncommitted changes"));
     assert!(env.worktree("done").is_dir());
     assert_eq!(env.rex_sessions(), ["done"]);
+}
+
+#[test]
+fn prune_keeps_locked_worktrees_and_removes_other_candidates() {
+    let env = Env::new();
+    merged(&env, "protected");
+    merged(&env, "done");
+    let wt = env.worktree("protected");
+    env.git(
+        &env.repo,
+        &[
+            "worktree",
+            "lock",
+            "--reason",
+            "in use",
+            wt.to_str().unwrap(),
+        ],
+    );
+
+    let listed = env.ok(&["prune"]).stdout();
+    assert!(listed.contains("(locked, will be kept)"), "{listed}");
+    let out = env.ok(&["prune", "--yes"]);
+    assert!(out.stderr().contains("locked"));
+    assert!(wt.is_dir());
+    assert!(!env.worktree("done").exists());
+    assert_eq!(env.rex_sessions(), ["protected"]);
+}
+
+#[test]
+fn prune_only_forgets_missing_worktrees_that_were_merged() {
+    let env = Env::new();
+    merged(&env, "done");
+    unmerged(&env, "wip");
+    for branch in ["done", "wip"] {
+        std::fs::remove_dir_all(env.worktree(branch)).unwrap();
+    }
+
+    env.ok(&["prune", "--yes"]);
+    let list = env.git(&env.repo, &["worktree", "list", "--porcelain"]);
+    assert!(!list.contains("refs/heads/done"), "{list}");
+    assert!(list.contains("refs/heads/wip"), "{list}");
+    assert_eq!(env.rex_sessions(), ["wip"]);
 }
 
 #[test]

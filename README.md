@@ -106,7 +106,7 @@ $ rw ls
 other worktrees sorted by branch. Paths under your home directory start with `~`.
 
 - **STATUS**: `clean`, `dirty` (uncommitted or untracked files) or `missing`
-  (the directory was deleted).
+  (the directory was deleted). A `,locked` suffix marks a Git worktree lock.
 - **AHEAD/BEHIND**: commits ahead of and behind the default branch, which is
   `origin/HEAD` if set (preferring the local branch of that name), else `main`,
   else `master`.
@@ -121,7 +121,10 @@ Removes the worktree for a branch and closes its Rex session.
   `--force` is given. Nothing is touched when it refuses.
 - `--delete-branch` also deletes the branch; an unmerged branch needs `--force`
   as well.
-- It never removes the main checkout.
+- It never removes the main checkout or a locked worktree, even with `--force`.
+  Use `git worktree unlock <path>` to release a lock first.
+- If the directory is already gone, only that worktree's registration is
+  removed. The Rex session stays open if Git refuses removal.
 
 ```sh
 rw rm feat/search
@@ -133,7 +136,8 @@ rw rm spike --force --delete-branch
 Lists worktrees whose branch is merged into the default branch. With `--yes`,
 removes them and closes their Rex sessions.
 
-- Worktrees with uncommitted changes are listed but never removed.
+- Locked worktrees and those with uncommitted changes are listed but never
+  removed. Untracked files count even if `status.showUntrackedFiles` is `no`.
 - A branch whose local ref has never moved since it was created (its reflog
   starts with the creation and holds a single commit) is not considered
   merged, so a freshly created worktree whose agent has not committed yet is

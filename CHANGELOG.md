@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- `rw rm` and `rw prune --yes` no longer forget unrelated missing worktrees
+  or close Rex sessions when Git refuses removal.
+- `rw ls` shows Git worktree locks, `rw prune` keeps locked worktrees, and
+  `rw rm` explains how to unlock them.
+- Untracked files count as changes even when Git is configured to hide them.
+
 ## [0.4.0] - 2026-12-10
 
 ### Added

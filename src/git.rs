@@ -86,6 +86,7 @@ pub struct Worktree {
     pub branch: Option<String>,
     pub bare: bool,
     pub detached: bool,
+    pub locked: bool,
     pub prunable: bool,
 }
 
@@ -120,6 +121,7 @@ pub fn parse_worktree_list(out: &str) -> Vec<Worktree> {
             }
             "bare" => wt.bare = true,
             "detached" => wt.detached = true,
+            "locked" => wt.locked = true,
             "prunable" => wt.prunable = true,
             _ => {}
         }
@@ -337,11 +339,6 @@ impl Repo {
         Ok(never_moved_from_reflog(&out))
     }
 
-    /// Forget worktrees whose directories no longer exist.
-    pub fn prune_worktrees(&self) -> Result<()> {
-        self.main.run(["worktree", "prune"]).map(drop)
-    }
-
     pub fn delete_branch(&self, branch: &str, force: bool) -> Result<()> {
         let flag = if force { "-D" } else { "-d" };
         self.main.run(["branch", flag, branch]).map(drop)
@@ -383,7 +380,10 @@ impl Repo {
 
 /// Whether the worktree at `path` has uncommitted changes (including untracked files).
 pub fn is_dirty(path: &Path) -> Result<bool> {
-    Ok(!Git::new(path).run(["status", "--porcelain"])?.is_empty())
+    // A user's status.showUntrackedFiles=no must not hide work from rw.
+    Ok(!Git::new(path)
+        .run(["status", "--porcelain", "--untracked-files=normal"])?
+        .is_empty())
 }
 
 /// The verdict of [`Repo::branch_never_moved`] from `git reflog show

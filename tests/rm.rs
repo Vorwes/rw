@@ -35,6 +35,7 @@ fn refuses_dirty_worktree_without_force() {
 #[test]
 fn refuses_untracked_files_without_force() {
     let env = Env::new();
+    env.git(&env.repo, &["config", "status.showUntrackedFiles", "no"]);
     env.ok(&["new", "b", "--no-agent"]);
     std::fs::write(env.worktree("b").join("new.txt"), "x").unwrap();
     env.rw(&env.repo, &["rm", "b"])
@@ -112,12 +113,42 @@ fn rm_unknown_branch_is_an_error() {
 }
 
 #[test]
-fn rm_missing_directory_prunes_it() {
+fn rm_missing_directory_only_forgets_the_requested_worktree() {
     let env = Env::new();
-    env.ok(&["new", "gone", "--no-agent"]);
-    std::fs::remove_dir_all(env.worktree("gone")).unwrap();
+    for branch in ["gone", "offline"] {
+        env.ok(&["new", branch]);
+        std::fs::remove_dir_all(env.worktree(branch)).unwrap();
+    }
     env.ok(&["rm", "gone"]);
-    assert!(!env.git(&env.repo, &["worktree", "list"]).contains("gone"));
+    let list = env.git(&env.repo, &["worktree", "list", "--porcelain"]);
+    assert!(!list.contains("refs/heads/gone"), "{list}");
+    assert!(list.contains("refs/heads/offline"), "{list}");
+    assert_eq!(env.rex_sessions(), ["offline"]);
+}
+
+#[test]
+fn force_does_not_override_a_lock_or_close_its_session() {
+    let env = Env::new();
+    env.ok(&["new", "b"]);
+    let wt = env.worktree("b");
+    env.git(&env.repo, &["worktree", "lock", wt.to_str().unwrap()]);
+    env.rw(&env.repo, &["rm", "b", "--force", "--delete-branch"])
+        .failure("locked");
+    assert!(wt.is_dir());
+    assert_eq!(env.rex_sessions(), ["b"]);
+}
+
+#[test]
+fn git_removal_failure_keeps_the_session_open() {
+    let env = Env::new();
+    env.ok(&["new", "b"]);
+    let wt = env.worktree("b");
+    // A directory without its .git link cannot be validated by Git.
+    std::fs::remove_file(wt.join(".git")).unwrap();
+    env.rw(&env.repo, &["rm", "b", "--force"])
+        .failure("git worktree remove");
+    assert!(wt.is_dir());
+    assert_eq!(env.rex_sessions(), ["b"]);
 }
 
 #[test]

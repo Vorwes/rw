@@ -1,15 +1,17 @@
 //! `rw prune`: remove worktrees whose branch is merged into the default branch.
 
+use std::path::PathBuf;
+
 use anyhow::{Result, bail};
 
-use super::{Context, close_sessions, remove_empty_parents, render_table, warn};
-use crate::git::{Worktree, is_dirty};
+use super::{Context, remove_worktree, render_table, warn};
+use crate::git::is_dirty;
 
 /// A merged worktree and whether it can be removed safely.
 struct Candidate {
     branch: String,
-    worktree: Worktree,
-    dirty: bool,
+    path: PathBuf,
+    keep_reason: Option<&'static str>,
 }
 
 pub fn run(ctx: &Context, yes: bool) -> Result<()> {
@@ -20,7 +22,7 @@ pub fn run(ctx: &Context, yes: bool) -> Result<()> {
     let mut candidates = Vec::new();
     // The first worktree is the main checkout; it is never pruned.
     for wt in repo.worktrees()?.into_iter().skip(1) {
-        let Some(branch) = wt.branch.clone() else {
+        let Some(branch) = wt.branch else {
             continue;
         };
         if branch == default.name || default.name == format!("origin/{branch}") {
@@ -42,11 +44,17 @@ pub fn run(ctx: &Context, yes: bool) -> Result<()> {
         if never_moved {
             continue;
         }
-        let dirty = wt.path.is_dir() && is_dirty(&wt.path)?;
+        let keep_reason = if wt.locked {
+            Some("locked")
+        } else if wt.path.is_dir() && is_dirty(&wt.path)? {
+            Some("uncommitted changes")
+        } else {
+            None
+        };
         candidates.push(Candidate {
             branch,
-            worktree: wt,
-            dirty,
+            path: wt.path,
+            keep_reason,
         });
     }
 
@@ -60,15 +68,12 @@ pub fn run(ctx: &Context, yes: bool) -> Result<()> {
         let rows: Vec<[String; 3]> = candidates
             .iter()
             .map(|c| {
-                let note = if c.dirty {
-                    "(uncommitted changes, will be kept)"
-                } else {
-                    ""
-                };
                 [
                     format!("  {}", c.branch),
-                    c.worktree.path.display().to_string(),
-                    note.to_string(),
+                    c.path.display().to_string(),
+                    c.keep_reason
+                        .map(|reason| format!("({reason}, will be kept)"))
+                        .unwrap_or_default(),
                 ]
             })
             .collect();
@@ -79,23 +84,16 @@ pub fn run(ctx: &Context, yes: bool) -> Result<()> {
 
     let mut failures = 0;
     for c in &candidates {
-        let path = &c.worktree.path;
-        if c.dirty {
+        let path = &c.path;
+        if let Some(reason) = c.keep_reason {
             warn(&format!(
-                "keeping {} ({}): it has uncommitted changes",
+                "keeping {} ({}): {reason}",
                 c.branch,
                 path.display()
             ));
             continue;
         }
-        close_sessions(ctx, &c.branch);
-        let removed = if path.is_dir() {
-            repo.remove_worktree(path, false)
-                .map(|()| remove_empty_parents(path, &c.branch))
-        } else {
-            repo.prune_worktrees()
-        };
-        match removed {
+        match remove_worktree(ctx, path, &c.branch, false) {
             Ok(()) => println!("Removed worktree {} ({})", path.display(), c.branch),
             Err(err) => {
                 failures += 1;
