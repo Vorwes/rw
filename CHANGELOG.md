@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- In a terminal, `rw rm` lists untracked files and asks before discarding
+  them when there are no tracked changes. The default is to keep them.
+
 ### Fixed
 - `rw rm` and `rw prune --yes` no longer forget unrelated missing worktrees
   or close Rex sessions when Git refuses removal.

@@ -117,8 +117,12 @@ other worktrees sorted by branch. Paths under your home directory start with `~`
 
 Removes the worktree for a branch and closes its Rex session.
 
-- Refuses if the worktree has uncommitted changes or untracked files, unless
-  `--force` is given. Nothing is touched when it refuses.
+- If only untracked files remain, `rw rm` lists them in a terminal and asks
+  `Discard these files and remove the worktree? [y/N]`. Enter `y` or `yes`
+  to delete them. Pressing Enter cancels and leaves the Rex session open.
+- Tracked changes (including staged files) still require `--force`. When
+  stdin or stderr is not a terminal, any uncommitted changes or untracked
+  files require `--force`. This flag discards changes without prompting.
 - `--delete-branch` also deletes the branch; an unmerged branch needs `--force`
   as well.
 - It never removes the main checkout or a locked worktree, even with `--force`.

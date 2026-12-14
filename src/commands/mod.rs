@@ -207,11 +207,12 @@ mod tests {
         String::from_utf8_lossy(&out.stdout).trim().to_string()
     }
 
-    fn repo() -> (tempfile::TempDir, PathBuf) {
+    pub(super) fn repo() -> (tempfile::TempDir, PathBuf) {
         let tmp = tempfile::TempDir::new().unwrap();
         let root = tmp.path().canonicalize().unwrap().join("proj");
         std::fs::create_dir_all(&root).unwrap();
         git(&root, &["init", "-q", "-b", "main"]);
+        git(&root, &["config", "core.excludesFile", "/dev/null"]);
         git(&root, &["commit", "-q", "--allow-empty", "-m", "init"]);
         (tmp, root)
     }
