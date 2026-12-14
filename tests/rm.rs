@@ -43,6 +43,21 @@ fn refuses_untracked_files_without_force() {
 }
 
 #[test]
+fn noninteractive_rm_keeps_untracked_files_branch_and_session() {
+    let env = Env::new();
+    env.ok(&["new", "vite"]);
+    let config = env.worktree("vite").join("vite.config.ts");
+    env.write(&config, "export default {}");
+    let out = env
+        .rw(&env.repo, &["rm", "vite", "--delete-branch"])
+        .failure("uncommitted changes");
+    assert!(!out.stderr().contains("[y/N]"));
+    assert!(config.is_file());
+    assert_eq!(env.rex_sessions(), ["vite"]);
+    env.git(&env.repo, &["rev-parse", "--verify", "refs/heads/vite"]);
+}
+
+#[test]
 fn force_removes_dirty_worktree() {
     let env = Env::new();
     env.ok(&["new", "b"]);

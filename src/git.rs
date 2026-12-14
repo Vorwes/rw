@@ -47,6 +47,16 @@ impl Git {
         I: IntoIterator<Item = S> + Clone,
         S: AsRef<OsStr>,
     {
+        let stdout = self.run_bytes(args)?;
+        Ok(String::from_utf8_lossy(&stdout).trim_end().to_string())
+    }
+
+    /// Keep NUL-delimited paths intact, without lossy decoding or trimming.
+    pub(crate) fn run_bytes<I, S>(&self, args: I) -> Result<Vec<u8>>
+    where
+        I: IntoIterator<Item = S> + Clone,
+        S: AsRef<OsStr>,
+    {
         let out = self.output(args.clone())?;
         if !out.status.success() {
             let args: Vec<_> = args.into_iter().map(|a| a.as_ref().to_owned()).collect();
@@ -57,7 +67,7 @@ impl Git {
                 stderr.trim().trim_start_matches("fatal: ")
             );
         }
-        Ok(String::from_utf8_lossy(&out.stdout).trim_end().to_string())
+        Ok(out.stdout)
     }
 
     /// Run git and report only whether it succeeded.

@@ -75,6 +75,10 @@ pub enum Command {
     #[command(alias = "list")]
     Ls,
     /// Remove the worktree for BRANCH and close its Rex session
+    ///
+    /// If only untracked files remain, prompt before discarding them in a
+    /// terminal. Tracked changes and non-interactive cleanup require --force
+    /// for a dirty worktree.
     Rm {
         /// Branch whose worktree to remove
         branch: String,
