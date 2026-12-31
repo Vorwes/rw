@@ -128,13 +128,14 @@ fn confirm_removal(path: &Path, mut input: impl BufRead, mut output: impl Write)
     Ok(())
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::commands::tests::repo;
     use std::fs;
 
     #[test]
+    #[cfg(unix)] // Windows file names cannot contain a newline.
     fn only_explicit_confirmation_discards_the_listed_files() {
         let (_tmp, root) = repo();
         let config = root.join("vite.config.ts");

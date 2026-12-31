@@ -206,10 +206,11 @@ impl Rex for RexCli {
 /// An in-memory Rex for unit tests. Integration tests use a fake `rex`
 /// executable instead (see `tests/common/mod.rs`).
 #[cfg(test)]
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct FakeRex {
     pub sessions: std::cell::RefCell<Vec<(Session, NewSession)>>,
     next: std::cell::Cell<u32>,
+    on_kill: std::cell::Cell<Option<Box<dyn FnOnce()>>>,
 }
 
 #[cfg(test)]
@@ -221,6 +222,11 @@ impl FakeRex {
             .iter()
             .find(|(s, _)| s.label == label)
             .map(|(_, spec)| spec.clone())
+    }
+
+    /// Run `f` when the next session is killed.
+    pub fn on_kill(&self, f: impl FnOnce() + 'static) {
+        self.on_kill.set(Some(Box::new(f)));
     }
 }
 
@@ -255,6 +261,9 @@ impl Rex for FakeRex {
         sessions.retain(|(s, _)| s.id != id);
         if sessions.len() == before {
             bail!("session target {id:?} not found");
+        }
+        if let Some(f) = self.on_kill.take() {
+            f();
         }
         Ok(())
     }

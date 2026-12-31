@@ -71,6 +71,9 @@
   `shell` config option (PR #10). Archives include LICENSE; checksums,
   `rw --version`, and `rw new --help` verified.
 
+- Fixed `rw rm` and `rw prune --yes` stopping halfway on Windows when the
+  worktree's session is open. CI now also runs on windows-latest.
+
 ## In progress
 - Nothing.
 
@@ -113,6 +116,11 @@
   closing the session, so a refused rm changes nothing. Rex errors during rm or
   prune are warnings. Empty parent directories left by slashed branches are
   removed.
+- Removal runs Git first, so a refusal leaves the session open. If Git fails but
+  no longer lists the worktree, it accepted the removal and only deleting the
+  folder failed (on Windows, a program's current directory cannot be deleted):
+  `rw` closes the session and deletes the folder itself, retrying for 5 seconds.
+  A second `git worktree remove` cannot work, as the registration is gone.
 - `rw prune` only removes worktrees (never branches), never the main worktree,
   never dirty worktrees, and skips branches that never got commits of their own
   (single commit in the branch reflog), so a fresh agent worktree survives main
@@ -157,5 +165,5 @@
 - `rw prune` skips any branch whose local ref never moved since creation, so a
   branch checked out from `origin/<branch>` and merged upstream without local
   commits is never listed (fails safe; `rw rm` removes it).
-- Windows: compiles (`cargo check --target x86_64-pc-windows-msvc`) and is
-  built in the release workflow, but is not tested.
+- Windows: CI runs only the unit tests and `tests/windows.rs` there. The other
+  integration tests need a POSIX shell for the fake `rex`.
