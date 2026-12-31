@@ -286,15 +286,21 @@ mod tests {
     /// program runs in it, like the shell of an open session.
     #[cfg(windows)]
     fn hold(wt: &Path) -> impl FnOnce() + Send + 'static {
+        use std::io::{BufRead, BufReader};
         let mut child = Command::new("ping")
             .args(["-n", "60", "127.0.0.1"])
             .current_dir(wt)
-            .stdout(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
             .spawn()
             .unwrap();
+        // A new process only holds its directory once it has started up, so
+        // wait for its first output.
+        let mut stdout = BufReader::new(child.stdout.take().unwrap());
+        stdout.read_line(&mut String::new()).unwrap();
         move || {
             child.kill().unwrap();
             child.wait().unwrap();
+            drop(stdout);
         }
     }
 
@@ -320,7 +326,9 @@ mod tests {
         let (ctx, wt) = with_worktree(&root, &rex);
         let release = hold(&wt);
         // The session's programs exit a moment after `rex kill` returns.
+        let folder = wt.clone();
         rex.on_kill(move || {
+            assert!(folder.exists(), "Git must have failed to delete it");
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_millis(300));
                 release();
