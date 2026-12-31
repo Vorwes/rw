@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- On Windows, `rw rm` and `rw prune --yes` no longer stop halfway when the
+  worktree's Rex session is open. Windows cannot delete a folder that a running
+  program is in, so `rw` now closes the session once Git has accepted the
+  removal, then deletes the folder Git left behind. If another program keeps
+  the folder in use, the error names it.
+- On Windows, `rw rm` can remove the worktree it is run from, unless the shell
+  or another program keeps the folder in use. In the worktree's own Rex session,
+  `rw rm` refuses and `rw prune --yes` keeps the worktree, since closing the
+  session would end `rw` halfway.
+
 ## [0.5.0] - 2026-12-14
 
 ### Added

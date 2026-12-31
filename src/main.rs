@@ -28,6 +28,12 @@ fn run(cli: Cli) -> Result<()> {
     let cwd = std::env::current_dir().context("could not determine the current directory")?;
     let rex = RexCli::default();
     let ctx = Context::load(&cwd, &rex)?;
+    if matches!(cli.command, Command::Rm { .. } | Command::Prune { .. }) {
+        // Windows cannot delete a running program's current directory, and rw
+        // may have been started in the worktree it is about to remove.
+        std::env::set_current_dir(&ctx.repo.main_root)
+            .with_context(|| format!("could not enter {}", ctx.repo.main_root.display()))?;
+    }
     match cli.command {
         Command::New {
             branch,

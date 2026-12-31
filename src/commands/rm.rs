@@ -5,7 +5,7 @@ use std::path::Path;
 
 use anyhow::{Context as _, Result, bail};
 
-use super::{Context, remove_worktree};
+use super::{Context, remove_worktree, runs_in_session};
 use crate::git::{Git, is_dirty};
 
 pub struct RmArgs {
@@ -30,6 +30,13 @@ pub fn run(ctx: &Context, args: &RmArgs) -> Result<()> {
     if wt.locked {
         bail!(
             "worktree {} is locked; unlock it with `git worktree unlock` before removing it",
+            wt.path.display()
+        );
+    }
+    if runs_in_session(ctx, branch)? {
+        bail!(
+            "rw is running in Rex session '{branch}', which it must close to remove worktree {}; \
+             run this from another terminal",
             wt.path.display()
         );
     }
@@ -128,13 +135,14 @@ fn confirm_removal(path: &Path, mut input: impl BufRead, mut output: impl Write)
     Ok(())
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::commands::tests::repo;
     use std::fs;
 
     #[test]
+    #[cfg(unix)] // Windows file names cannot contain a newline.
     fn only_explicit_confirmation_discards_the_listed_files() {
         let (_tmp, root) = repo();
         let config = root.join("vite.config.ts");

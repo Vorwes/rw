@@ -129,6 +129,11 @@ Removes the worktree for a branch and closes its Rex session.
   Use `git worktree unlock <path>` to release a lock first.
 - If the directory is already gone, only that worktree's registration is
   removed. The Rex session stays open if Git refuses removal.
+- On Windows, a folder cannot be deleted while a program is running in it. `rw`
+  closes the Rex session and retries for a few seconds; if another program still
+  uses the folder, `rw` fails with its path and keeps the branch. Run `rw rm`
+  from another terminal, not from the session it would close; `rw` refuses that,
+  and `rw prune --yes` keeps such a worktree.
 
 ```sh
 rw rm feat/search
@@ -256,7 +261,8 @@ cargo test
 
 The integration tests create temporary git repositories and put a fake `rex`
 script on `PATH` that records its arguments, so they do not need Rex installed.
-They run on Linux and other Unix systems.
+They run on Linux and other Unix systems. On Windows, `cargo test` runs the unit
+tests and `tests/windows.rs`.
 
 ## License
 
