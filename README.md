@@ -131,7 +131,9 @@ Removes the worktree for a branch and closes its Rex session.
   removed. The Rex session stays open if Git refuses removal.
 - On Windows, a folder cannot be deleted while a program is running in it. `rw`
   closes the Rex session and retries for a few seconds; if another program still
-  uses the folder, `rw` fails with its path and keeps the branch.
+  uses the folder, `rw` fails with its path and keeps the branch. Run `rw rm`
+  from another terminal, not from the session it would close; `rw` refuses that,
+  and `rw prune --yes` keeps such a worktree.
 
 ```sh
 rw rm feat/search

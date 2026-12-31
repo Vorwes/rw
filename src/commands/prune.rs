@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use anyhow::{Result, bail};
 
-use super::{Context, remove_worktree, render_table, warn};
+use super::{Context, remove_worktree, render_table, runs_in_session, warn};
 use crate::git::is_dirty;
 
 /// A merged worktree and whether it can be removed safely.
@@ -48,6 +48,8 @@ pub fn run(ctx: &Context, yes: bool) -> Result<()> {
             Some("locked")
         } else if wt.path.is_dir() && is_dirty(&wt.path)? {
             Some("uncommitted changes")
+        } else if runs_in_session(ctx, &branch)? {
+            Some("rw is running in its Rex session")
         } else {
             None
         };

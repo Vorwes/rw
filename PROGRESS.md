@@ -121,6 +121,12 @@
   folder failed (on Windows, a program's current directory cannot be deleted):
   `rw` closes the session and deletes the folder itself, retrying for 5 seconds.
   A second `git worktree remove` cannot work, as the registration is gone.
+  If the branch is still checked out somewhere, the worktree was moved after `rw`
+  listed it: that counts as a refusal.
+- On Windows, `rw rm` refuses and `rw prune` keeps a worktree when `rw` runs in the
+  session it would close, as `rex kill` ends every program in the session. Rex
+  sets `REX_BLOCK` in its terminals, and `rex block ls --session ID --json` lists a
+  session's blocks.
 - `rw prune` only removes worktrees (never branches), never the main worktree,
   never dirty worktrees, and skips branches that never got commits of their own
   (single commit in the branch reflog), so a fresh agent worktree survives main
@@ -152,6 +158,8 @@
   workflow installs no apt packages.
 
 ## Known issues
+- On Linux, `rw rm --delete-branch` in the worktree's own Rex session may end before
+  it deletes the branch, since the session is closed first.
 - Two repos with a worktree on the same branch name share a session label; `rw`
   cannot tell their sessions apart (Rex exposes no static cwd per session).
 - If a branch's reflog is missing (e.g. `core.logAllRefUpdates=false`) or no

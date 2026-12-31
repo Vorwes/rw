@@ -13,7 +13,9 @@ All notable changes to this project are documented here. The format follows
   removal, then deletes the folder Git left behind. If another program keeps
   the folder in use, the error names it.
 - On Windows, `rw rm` can remove the worktree it is run from, unless the shell
-  or another program keeps the folder in use.
+  or another program keeps the folder in use. In the worktree's own Rex session,
+  `rw rm` refuses and `rw prune --yes` keeps the worktree, since closing the
+  session would end `rw` halfway.
 
 ## [0.5.0] - 2026-12-14
 

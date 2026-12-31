@@ -32,6 +32,8 @@ pub trait Rex {
     fn create(&self, session: &NewSession) -> Result<String>;
     /// Kill the session with this ID.
     fn kill(&self, id: &str) -> Result<()>;
+    /// Whether the session with this ID contains `block`.
+    fn has_block(&self, id: &str, block: &str) -> Result<bool>;
 
     /// Sessions whose label is `label`.
     fn find(&self, label: &str) -> Result<Vec<Session>> {
@@ -165,6 +167,23 @@ pub fn parse_sessions(json: &str) -> Result<Vec<Session>> {
         .collect())
 }
 
+#[derive(Deserialize)]
+struct BlockLsOutput {
+    blocks: Vec<LsBlock>,
+}
+
+#[derive(Deserialize)]
+struct LsBlock {
+    block_id: String,
+}
+
+/// Parse the block IDs in the output of `rex block ls --json`.
+fn parse_block_ids(json: &str) -> Result<Vec<String>> {
+    let parsed: BlockLsOutput =
+        serde_json::from_str(json).context("could not parse `rex block ls --json` output")?;
+    Ok(parsed.blocks.into_iter().map(|b| b.block_id).collect())
+}
+
 /// Arguments for `rex new` that create `session`.
 pub fn new_args(session: &NewSession) -> Vec<OsString> {
     let mut args: Vec<OsString> = vec![
@@ -200,6 +219,17 @@ impl Rex for RexCli {
 
     fn kill(&self, id: &str) -> Result<()> {
         self.run(&["kill".into(), id.into()]).map(drop)
+    }
+
+    fn has_block(&self, id: &str, block: &str) -> Result<bool> {
+        let out = self.run(&[
+            "block".into(),
+            "ls".into(),
+            "--session".into(),
+            id.into(),
+            "--json".into(),
+        ])?;
+        Ok(parse_block_ids(&out)?.iter().any(|b| b == block))
     }
 }
 
@@ -267,6 +297,11 @@ impl Rex for FakeRex {
         }
         Ok(())
     }
+
+    /// Session `session:fake-1` has the single block `block:fake-1`.
+    fn has_block(&self, id: &str, block: &str) -> Result<bool> {
+        Ok(id.replace("session:", "block:") == block)
+    }
 }
 
 #[cfg(test)]
@@ -295,6 +330,16 @@ mod tests {
         );
         assert!(parse_sessions(r#"{"sessions":[]}"#).unwrap().is_empty());
         assert!(parse_sessions("not json").is_err());
+    }
+
+    #[test]
+    fn parses_block_ls_json() {
+        let json = r#"{"blocks":[
+            {"block_id":"block:1","label":"","window_id":"window:1"},
+            {"block_id":"block:2"}
+        ]}"#;
+        assert_eq!(parse_block_ids(json).unwrap(), ["block:1", "block:2"]);
+        assert!(parse_block_ids("{}").is_err());
     }
 
     #[test]

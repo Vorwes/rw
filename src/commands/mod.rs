@@ -21,6 +21,9 @@ pub struct Context<'a> {
     pub repo: Repo,
     pub config: Config,
     pub rex: &'a dyn Rex,
+    /// On Windows, the Rex block `rw` runs in, if any (see
+    /// `runs_in_session`).
+    pub own_block: Option<String>,
 }
 
 impl<'a> Context<'a> {
@@ -28,7 +31,17 @@ impl<'a> Context<'a> {
     pub fn load(cwd: &Path, rex: &'a dyn Rex) -> Result<Self> {
         let repo = Repo::discover(cwd)?;
         let config = Config::load(&repo.main_root)?;
-        Ok(Context { repo, config, rex })
+        let own_block = if cfg!(windows) {
+            std::env::var("REX_BLOCK").ok().filter(|b| !b.is_empty())
+        } else {
+            None
+        };
+        Ok(Context {
+            repo,
+            config,
+            rex,
+            own_block,
+        })
     }
 }
 
@@ -101,6 +114,24 @@ pub fn open_session(ctx: &Context, branch: &str, path: &Path, agent: &Agent) -> 
     Ok(())
 }
 
+/// Whether `rw` runs in a session that removing `branch`'s worktree would close.
+///
+/// Killing a session ends every program in it. On Windows that must happen
+/// before the folder can be deleted, so `rw` would end itself halfway.
+fn runs_in_session(ctx: &Context, branch: &str) -> Result<bool> {
+    let Some(block) = &ctx.own_block else {
+        return Ok(false);
+    };
+    // Without a session list nothing can be closed either; `close_sessions`
+    // warns about that.
+    for session in ctx.rex.find(branch).unwrap_or_default() {
+        if ctx.rex.has_block(&session.id, block)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// How long to keep trying to delete a folder Git left behind, since the
 /// programs of a closed session need a moment to exit.
 const LEFTOVER_TIMEOUT: Duration = Duration::from_secs(5);
@@ -113,10 +144,12 @@ fn remove_worktree(ctx: &Context, path: &Path, branch: &str, force: bool) -> Res
         // Once Git accepts a removal it drops the registration, even if it then
         // fails to delete the folder. Windows cannot delete the current
         // directory of a running program, such as the session's shell.
-        let accepted = ctx
-            .repo
-            .worktrees()
-            .is_ok_and(|list| list.iter().all(|wt| wt.path != path));
+        // A branch that is still checked out means the worktree was moved after
+        // rw listed it, and Git refused the old path.
+        let accepted = ctx.repo.worktrees().is_ok_and(|list| {
+            list.iter()
+                .all(|wt| wt.path != path && wt.branch.as_deref() != Some(branch))
+        });
         if !accepted {
             return Err(err);
         }
@@ -271,6 +304,7 @@ mod tests {
             repo: Repo::discover(root).unwrap(),
             config: Config::default(),
             rex,
+            own_block: None,
         };
         let args = new::NewArgs {
             branch: "b".into(),
@@ -382,6 +416,48 @@ mod tests {
     }
 
     #[test]
+    fn worktree_moved_after_listing_keeps_its_session() {
+        let (_tmp, root) = repo();
+        let rex = FakeRex::default();
+        let (ctx, wt) = with_worktree(&root, &rex);
+        let moved = wt.with_file_name("moved");
+        let args = ["worktree", "move", wt.to_str().unwrap()];
+        git(&root, &[&args[..], &[moved.to_str().unwrap()]].concat());
+
+        remove_worktree(&ctx, &wt, "b", false).unwrap_err();
+        assert!(moved.is_dir());
+        assert_eq!(rex.find("b").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn rm_and_prune_refuse_to_close_the_session_they_run_in() {
+        let (_tmp, root) = repo();
+        let rex = FakeRex::default();
+        let (mut ctx, wt) = with_worktree(&root, &rex);
+        // Merged into main, so that prune would remove it.
+        git(&wt, &["commit", "-q", "--allow-empty", "-m", "work"]);
+        git(&root, &["merge", "-q", "b"]);
+        let args = rm::RmArgs {
+            branch: "b".into(),
+            force: true,
+            delete_branch: true,
+        };
+
+        ctx.own_block = Some("block:fake-1".into());
+        let err = rm::run(&ctx, &args).unwrap_err();
+        assert!(err.to_string().contains("another terminal"), "{err}");
+        prune::run(&ctx, true).unwrap();
+        assert!(wt.is_dir());
+        assert_eq!(rex.find("b").unwrap().len(), 1);
+
+        // Another session's terminal is fine.
+        ctx.own_block = Some("block:fake-2".into());
+        prune::run(&ctx, true).unwrap();
+        assert!(!wt.exists());
+        assert!(rex.sessions().unwrap().is_empty());
+    }
+
+    #[test]
     fn new_and_rm_drive_rex_through_the_trait() {
         let (_tmp, root) = repo();
         let rex = FakeRex::default();
@@ -394,6 +470,7 @@ mod tests {
             repo: Repo::discover(&root).unwrap(),
             config,
             rex: &rex,
+            own_block: None,
         };
 
         let args = new::NewArgs {
